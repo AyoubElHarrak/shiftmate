@@ -4,6 +4,7 @@
 import 'react-native-gesture-handler'
 
 import React from 'react'
+import 'react-native-get-random-values'       // ◀︎ aquí el polyfill
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Provider as PaperProvider } from 'react-native-paper'
 import { AppProvider } from './src/context/AppContext'
