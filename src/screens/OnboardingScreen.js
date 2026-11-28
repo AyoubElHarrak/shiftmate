@@ -1,84 +1,81 @@
 // src/screens/OnboardingScreen.js
 //
-// Tres pantallas de bienvenida. Al terminar (o al saltarlas) se guarda
-// 'hasOnboarded' y se va a la app; si aún no hay perfiles, a Perfil.
+// Bienvenida en un minuto: una pantalla de presentación y otra para elegir
+// el convenio o sector. Al elegirlo se crea el perfil con sus cifras y se va
+// directo a Fichar; todo lo demás se ajusta después en Perfil. También se
+// puede saltar y configurarlo más tarde.
 
 import React, { useContext, useState } from 'react'
-import { View } from 'react-native'
+import { View, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, Text, useTheme } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { AppContext } from '../context/AppContext'
+import { jobFromConvenio } from '../data/convenios'
+import ConvenioList from '../components/ConvenioList'
 import { font, makeStyles } from '../theme'
 import { useT } from '../i18n'
-
-const SLIDES = [
-  {
-    icon: 'briefcase-clock-outline',
-    title: 'Bienvenido a ShiftMate',
-    text: 'Controla tus horas y cobra lo que mereces, aunque tengas horarios irregulares o varios trabajos.'
-  },
-  {
-    icon: 'cash-multiple',
-    title: 'Configura tu sueldo',
-    text: 'Crea un perfil por trabajo con tu salario por hora, los pluses de nocturnidad y festivos, y tus retenciones.'
-  },
-  {
-    icon: 'clock-check-outline',
-    title: 'Ficha y revisa',
-    text: 'Ficha la entrada y la salida en tiempo real o añade turnos en el calendario. Consulta tu nómina estimada y expórtala a CSV.'
-  }
-]
 
 export default function OnboardingScreen({ navigation }) {
   const insets = useSafeAreaInsets()
   const theme  = useTheme()
   const styles = useStyles()
-  const { jobs } = useContext(AppContext)
-  const [index, setIndex] = useState(0)
+  const { jobs, addJob } = useContext(AppContext)
+  const [step, setStep] = useState(0)
   const t = useT()
-  const slide = SLIDES[index]
-  const last = index === SLIDES.length - 1
 
-  const finish = async () => {
+  const finish = async screen => {
     await AsyncStorage.setItem('hasOnboarded', 'true')
-    navigation.replace('Main', jobs.length === 0 ? { screen: 'Perfil' } : undefined)
+    navigation.replace('Main', screen ? { screen } : undefined)
+  }
+
+  const choose = convenio => {
+    addJob(jobFromConvenio(convenio, { name: t(convenio.sector) }))
+    // Con cifras se puede fichar ya; una plantilla necesita el sueldo primero
+    finish(convenio.status === 'plantilla' ? 'Perfil' : 'Fichar')
+  }
+
+  if (step === 0) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        <View style={styles.body}>
+          <View style={styles.iconCircle}>
+            <MaterialCommunityIcons name="briefcase-clock-outline" size={72} color={theme.colors.primary} />
+          </View>
+          <Text style={styles.title}>{t('Bienvenido a ShiftMate')}</Text>
+          <Text style={styles.text}>{t('Ficha tus turnos y mira cuánto vas a cobrar, con nocturnidad, festivos y pagas extra. Tus datos se quedan en tu teléfono.')}</Text>
+        </View>
+        <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} labelStyle={styles.buttonLabel}
+          onPress={() => (jobs.length ? finish() : setStep(1))}>
+          {t('Empezar')}
+        </Button>
+      </View>
+    )
   }
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.top}>
-        {!last && <Button onPress={finish}>{t('Saltar')}</Button>}
-      </View>
-      <View style={styles.body}>
-        <View style={styles.iconCircle}>
-          <MaterialCommunityIcons name={slide.icon} size={72} color={theme.colors.primary} />
-        </View>
-        <Text style={styles.title}>{t(slide.title)}</Text>
-        <Text style={styles.text}>{t(slide.text)}</Text>
-      </View>
-      <View style={styles.dots}>
-        {SLIDES.map((_, i) => <View key={i} style={[styles.dot, i === index && styles.dotActive]} />)}
-      </View>
-      <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} labelStyle={styles.buttonLabel}
-        onPress={() => (last ? finish() : setIndex(i => i + 1))}>
-        {last ? t('Comenzar') : t('Siguiente')}
-      </Button>
+      <Text style={styles.stepTitle} accessibilityRole="header">{t('¿Dónde trabajas?')}</Text>
+      <Text style={styles.stepText}>{t('Elige tu convenio y rellenamos el sueldo y los pluses. Podrás cambiarlos cuando quieras en Perfil.')}</Text>
+      <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: 16 }}>
+        <ConvenioList onSelect={choose} showSources={false} />
+      </ScrollView>
+      <Button style={styles.later} onPress={() => finish('Perfil')}>{t('Lo configuro después')}</Button>
     </View>
   )
 }
 
 const useStyles = makeStyles(t => ({
   container:     { flex: 1, padding: 24, backgroundColor: t.colors.background },
-  top:           { height: 48, alignItems: 'flex-end', justifyContent: 'center' },
   body:          { flex: 1, alignItems: 'center', justifyContent: 'center' },
   iconCircle:    { width: 148, height: 148, borderRadius: 74, backgroundColor: t.colors.primaryContainer, alignItems: 'center', justifyContent: 'center' },
   title:         { fontFamily: font.bold, fontSize: 28, lineHeight: 34, color: t.colors.onSurface, textAlign: 'center', marginTop: 32, marginBottom: 12, letterSpacing: -0.5 },
   text:          { fontFamily: font.regular, fontSize: 16, textAlign: 'center', color: t.colors.onSurfaceVariant, lineHeight: 24, maxWidth: 360 },
-  dots:          { flexDirection: 'row', justifyContent: 'center', marginBottom: 24 },
-  dot:           { width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.outline, marginHorizontal: 4 },
-  dotActive:     { backgroundColor: t.colors.primary, width: 24 },
+  stepTitle:     { fontFamily: font.bold, fontSize: 26, lineHeight: 32, color: t.colors.onSurface, marginTop: 16, letterSpacing: -0.5 },
+  stepText:      { fontFamily: font.regular, fontSize: 15, color: t.colors.onSurfaceVariant, lineHeight: 22, marginTop: 6, marginBottom: 16 },
+  list:          { flex: 1 },
+  later:         { marginVertical: 8 },
   button:        { marginBottom: 24, borderRadius: 16 },
   buttonContent: { height: 56 },
   buttonLabel:   { fontFamily: font.semibold, fontSize: 16 }
