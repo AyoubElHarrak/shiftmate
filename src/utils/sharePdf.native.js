@@ -22,3 +22,6 @@ export async function shareReportPdf(report) {
   }
   await Sharing.shareAsync(target, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: report.fileName })
 }
+
+// En el móvil el PDF lo hace el sistema: no hay nada que precargar
+export function preloadPdf() { return Promise.resolve() }

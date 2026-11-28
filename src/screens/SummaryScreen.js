@@ -4,7 +4,7 @@
 // deducciones y neto) por perfil de trabajo o de todos juntos, y comparación
 // con la nómina que se cobró de verdad.
 
-import React, { useContext, useState, useMemo } from 'react'
+import React, { useContext, useState, useMemo, useEffect } from 'react'
 import { View, ScrollView, Platform, StyleSheet } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, Button, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput, useTheme } from 'react-native-paper'
@@ -34,7 +34,7 @@ import { monthComparison, yearComparison } from '../utils/payslips'
 import { applyAutoIrpf, compareWithholding } from '../utils/irpf'
 import { buildMonthReport } from '../utils/report'
 import { vacationBalance } from '../utils/absences'
-import { shareReportPdf } from '../utils/sharePdf'
+import { shareReportPdf, preloadPdf } from '../utils/sharePdf'
 import { forecastPeriod } from '../utils/planned'
 import { hoursBank } from '../utils/hoursBank'
 import { jobForShift } from '../utils/shifts'
@@ -77,6 +77,8 @@ export default function SummaryScreen() {
   const [goalForm, setGoalForm]     = useState(null) // { type, value } mientras se edita
   const [slipForm, setSlipForm]     = useState(null) // { id, name, net, gross, exists } nómina real
   const [simOpen, setSimOpen]       = useState(false)
+  // El generador de PDF (web) se carga aparte: lo pedimos ya para tenerlo listo
+  useEffect(() => { preloadPdf().catch(() => {}) }, [])
 
   // Turnos del perfil elegido (los turnos sin perfil cuentan como el primero)
   const filtered = useMemo(

@@ -25,7 +25,7 @@ const toText = d => format(d, 'dd/MM/yyyy')
 export default function SeveranceCalculator({ visible, onDismiss, job }) {
   const styles = useStyles()
   const t = useT()
-  const { entries = [], rawJobs = [], holidays = [], absences = {}, settings = {}, updateJob } = useContext(AppContext)
+  const { entries = [], rawJobs = [], holidays = [], absences = {}, settings = {}, setJobStartDate } = useContext(AppContext)
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [reason, setReason] = useState('voluntaria')
@@ -35,7 +35,8 @@ export default function SeveranceCalculator({ visible, onDismiss, job }) {
   useEffect(() => {
     if (!visible || !job) return
     const est = annualGrossEstimate(entries, job, rawJobs, holidays)
-    setStart(job.startDate ? toText(new Date(job.startDate)) : '')
+    const saved = settings.jobStartDates?.[job.id]
+    setStart(saved ? toText(new Date(saved)) : '')
     setEnd(toText(new Date()))
     setGross(est.amount ? String(Math.round(est.amount)) : '')
     setReason('voluntaria')
@@ -55,9 +56,9 @@ export default function SeveranceCalculator({ visible, onDismiss, job }) {
   }, [job, start, end, reason, gross, monthDays, absences, settings, holidays])
 
   const close = () => {
-    // La fecha de alta se recuerda en el perfil
-    const raw = rawJobs.find(j => j.id === job?.id)
-    if (raw && startDate && raw.startDate !== startDate.toISOString()) updateJob({ ...raw, startDate: startDate.toISOString() })
+    // La fecha de alta se recuerda (en los ajustes, para no tocar el
+    // formulario del perfil que puede estar a medio editar)
+    if (job && startDate && settings.jobStartDates?.[job.id] !== startDate.toISOString()) setJobStartDate(job.id, startDate.toISOString())
     onDismiss()
   }
 

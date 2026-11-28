@@ -68,6 +68,7 @@ export function parseBackup(text) {
     ...(isObj(s.taxProfile) ? { taxProfile: s.taxProfile } : {}),
     ...(isObj(s.workLimits) ? { workLimits: s.workLimits } : {}),
     ...(isObj(s.a11y) ? { a11y: s.a11y } : {}),
+    ...(isObj(s.jobStartDates) ? { jobStartDates: s.jobStartDates } : {}),
     ...(typeof s.hideMoney === 'boolean' ? { hideMoney: s.hideMoney } : {}),
     ...(typeof s.language === 'string' ? { language: s.language } : {})
   }
