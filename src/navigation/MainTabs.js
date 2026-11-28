@@ -33,6 +33,10 @@ export default function MainTabs() {
       initialRouteName="Calendario"
       screenOptions={({ route }) => ({
         headerShown: false,
+        // Transición suave entre pestañas; las que no se ven no se repintan
+        // cuando cambian los datos (más fluidez con muchos turnos)
+        animation: 'fade',
+        freezeOnBlur: true,
         tabBarActiveTintColor:   theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.muted,
         tabBarStyle: {

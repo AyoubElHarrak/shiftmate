@@ -19,16 +19,19 @@ import {
 } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { Formik, FieldArray } from 'formik'
+import { useNavigation } from '@react-navigation/native'
+import { applyAutoIrpf } from '../utils/irpf'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
 import { jobForShift } from '../utils/shifts'
 import { EXTRA_PAY_MONTHS } from '../utils/payroll'
-import { useT, fmt, eur } from '../i18n'
+import { useT, fmt, eur, dec } from '../i18n'
 import { SegmentedButtons } from 'react-native-paper'
 import ScreenHeader from '../components/ScreenHeader'
 import ConvenioList, { statusLabel } from '../components/ConvenioList'
 import { findConvenio, jobFromConvenio } from '../data/convenios'
 import ExpenseCalculator from '../components/ExpenseCalculator'
+import SeveranceCalculator from '../components/SeveranceCalculator'
 import { addExpenseToConcepts, workDaysPerMonth } from '../utils/expenses'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
@@ -89,12 +92,14 @@ export default function ProfileScreen() {
   const theme  = useTheme()
   const styles = useStyles()
   const t = useT()
-  const { jobs = [], entries = [], addJob, updateJob, deleteJob } = useContext(AppContext)
+  const { rawJobs: jobs = [], entries = [], holidays = [], settings = {}, addJob, updateJob, deleteJob } = useContext(AppContext)
+  const navigation = useNavigation()
   const [editingId, setEditingId] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [snack, setSnack] = useState('')
   const [pickConvenio, setPickConvenio] = useState(false)
   const [calculator, setCalculator] = useState(false)
+  const [severance, setSeverance] = useState(false)
   const currentJob = jobs.find(j => j.id === editingId)
 
   // Al borrar un perfil, sus turnos pasan a calcularse con el primero que quede.
@@ -117,7 +122,9 @@ export default function ProfileScreen() {
     extraPaysCount:          String(currentJob?.extraPaysCount ?? 0),
     extraPayAmount:          currentJob?.extraPayAmount ? currentJob.extraPayAmount.toString() : '',
     extraPaysMode:           currentJob?.extraPaysMode === 'prorated' ? 'prorated' : 'months',
-    convenioId:              currentJob?.convenioId || ''
+    convenioId:              currentJob?.convenioId || '',
+    irpfMode:                currentJob?.irpfMode === 'auto' ? 'auto' : 'manual',
+    annualGross:             currentJob?.annualGross ? currentJob.annualGross.toString() : ''
   }
 
   // Valores del formulario (texto) a partir de un convenio
@@ -209,6 +216,8 @@ export default function ProfileScreen() {
             extraPaysCount:           parseInt(values.extraPaysCount, 10) || 0,
             extraPayAmount:           parseFloat(values.extraPayAmount || 0),
             extraPaysMode:            values.extraPaysMode,
+            ...(values.irpfMode === 'auto' ? { irpfMode: 'auto' } : {}),
+            ...(parseFloat(values.annualGross) > 0 ? { annualGross: parseFloat(values.annualGross) } : {}),
             ...(values.convenioId ? { convenioId: values.convenioId } : {})
           }
           if (editingId) updateJob(jobData)
@@ -365,7 +374,54 @@ export default function ProfileScreen() {
 
             {/* BLOQUE 2: DEDUCCIONES */}
             <Text style={styles.blockTitle}>{t('2. Deducciones (% del bruto)')}</Text>
-            {['irpfReduction', 'socialSecurityReduction'].map(field => (
+            <Text style={styles.subTitle}>{t('IRPF')}</Text>
+            <SegmentedButtons
+              value={values.irpfMode}
+              onValueChange={v => setFieldValue('irpfMode', v)}
+              buttons={[
+                { value: 'manual', label: t('Lo pongo yo') },
+                { value: 'auto', label: t('Calcularlo'), icon: 'calculator-variant-outline' }
+              ]}
+              style={styles.segmented}
+            />
+            {values.irpfMode === 'auto' && (() => {
+              const n = v => parseFloat(v || 0) || 0
+              const draft = {
+                ...(currentJob || {}), id: editingId || '__nuevo__', irpfMode: 'auto',
+                hourlyRate: n(values.hourlyRate), contractHours: n(values.contractHours),
+                socialSecurityReduction: n(values.socialSecurityReduction), annualGross: n(values.annualGross),
+                earningsExtras: values.earningsExtras, extraPaysCount: parseInt(values.extraPaysCount, 10) || 0,
+                extraPayAmount: n(values.extraPayAmount)
+              }
+              const others = jobs.filter(j => j.id !== draft.id)
+              const auto = applyAutoIrpf([draft, ...others], { entries, holidays, settings })[0].irpfAuto
+              return (
+                <View style={styles.convenioNote} testID="irpf-auto">
+                  <Text style={styles.irpfRate}>{t('Retención calculada: {rate} %', { rate: dec(auto.rate) })}</Text>
+                  <Text style={styles.hint}>
+                    {auto.source === 'manual' ? t('Con un bruto anual de {amount}.', { amount: eur(auto.annualGross) })
+                      : auto.source === 'shifts' ? t('Con un bruto anual previsto de {amount} (media de tus últimos {n} meses).', { amount: eur(auto.annualGross), n: auto.months })
+                      : t('Con un bruto anual previsto de {amount} (según tu jornada de contrato).', { amount: eur(auto.annualGross) })}
+                    {auto.exempt ? ' ' + t('No llega al mínimo para retener.') : ''}
+                  </Text>
+                  {!settings.taxProfile && <Text style={styles.hint}>{t('Aún no has puesto tus datos personales: se calcula como si no tuvieras hijos ni otras situaciones.')}</Text>}
+                  {auto.foral && <Text style={[styles.hint, styles.warn]}>{t('País Vasco y Navarra tienen sus propias tablas: este cálculo usa las del resto de España.')}</Text>}
+                  <TextInput
+                    label={t('Bruto anual previsto (€, opcional)')}
+                    accessibilityLabel={t('Bruto anual previsto')}
+                    mode="outlined" keyboardType="numeric" value={values.annualGross}
+                    onChangeText={text => setFieldValue('annualGross', normalizeDecimal(text))}
+                    style={styles.input}
+                  />
+                  <Text style={styles.hint}>{t('Estimación con el método de Hacienda (tablas de {year}). Te orienta, pero no sustituye a la declaración de la renta.', { year: auto.tablesYear })}</Text>
+                  <Button compact mode="text" icon="account-edit-outline" style={styles.sourceButton}
+                    onPress={() => navigation.navigate('Configurar')}>
+                    {t('Tus datos para el IRPF')}
+                  </Button>
+                </View>
+              )
+            })()}
+            {(values.irpfMode === 'auto' ? ['socialSecurityReduction'] : ['irpfReduction', 'socialSecurityReduction']).map(field => (
               <React.Fragment key={field}>
                 <TextInput
                   label={t(FIELD_LABELS[field])}
@@ -489,6 +545,11 @@ export default function ProfileScreen() {
               {editingId ? t('Actualizar perfil') : t('Crear perfil')}
             </Button>
             {editingId && (
+              <Button mode="outlined" icon="briefcase-remove-outline" onPress={() => setSeverance(true)} style={styles.toolButton}>
+                {t('Finiquito e indemnización')}
+              </Button>
+            )}
+            {editingId && (
               <Button
                 mode="text"
                 onPress={() => setConfirmDelete(true)}
@@ -503,6 +564,7 @@ export default function ProfileScreen() {
         }}
       </Formik>
 
+      <SeveranceCalculator visible={severance} onDismiss={() => setSeverance(false)} job={currentJob} />
       <Portal>
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
           <Dialog.Title>{t('Eliminar perfil')}</Dialog.Title>
@@ -556,9 +618,12 @@ const useStyles = makeStyles(t => ({
   hint:            { fontFamily: font.regular, color: t.colors.muted, fontSize:13, marginBottom:8 },
   saveButton:      { marginTop:16, borderRadius:14 },
   deleteButton:    { marginTop:8 },
+  toolButton:      { marginTop:12, borderRadius:14 },
   convenioNote:    { backgroundColor: t.colors.surfaceVariant, borderRadius:12, padding:12, marginBottom:12 },
   convenioTitle:   { fontFamily: font.semibold, fontSize:14, color: t.colors.onSurface, marginBottom:4 },
   sourceButton:    { alignSelf:'flex-start', marginLeft:-8 },
+  irpfRate:        { fontFamily: font.semibold, fontSize:16, color: t.colors.primary, marginBottom:4 },
+  warn:            { color: t.colors.error },
   dialog:          { maxHeight: '85%' },
   dialogScroll:    { paddingHorizontal: 16, maxHeight: 480, paddingBottom: 0 }
 }))

@@ -15,7 +15,7 @@ export default function LanguageSettings() {
   const { setLanguagePref } = useContext(AppContext)
   return (
     <View style={styles.section} testID="language-settings">
-      <Text style={styles.title}>{t('Idioma')}</Text>
+      <Text style={styles.title} accessibilityRole="header">{t('Idioma')}</Text>
       <SegmentedButtons
         value={getLanguage()}
         onValueChange={setLanguagePref}

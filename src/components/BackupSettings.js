@@ -20,12 +20,12 @@ export default function BackupSettings() {
   const styles = useStyles()
   const theme  = useTheme()
   const t = useT()
-  const { entries, jobs, settings, absences, payslips, planned, restoreBackup } = useContext(AppContext)
+  const { entries, rawJobs: jobs, settings, absences, payslips, planned, swaps, restoreBackup } = useContext(AppContext)
   const [pending, setPending] = useState(null) // copia leída, pendiente de confirmar
   const [snack, setSnack] = useState('')
 
   const exportBackup = async () => {
-    const json = buildBackup({ entries, jobs, settings, absences, payslips, planned })
+    const json = buildBackup({ entries, jobs, settings, absences, payslips, planned, swaps })
     const name = `shiftmate-copia-${format(new Date(), 'yyyyMMdd-HHmm')}.json`
     try {
       if (Platform.OS === 'web') {
@@ -59,7 +59,7 @@ export default function BackupSettings() {
 
   return (
     <View style={styles.section} testID="backup-settings">
-      <Text style={styles.title}>{t('Copia de seguridad')}</Text>
+      <Text style={styles.title} accessibilityRole="header">{t('Copia de seguridad')}</Text>
       <Text style={styles.hint}>
         {t('Tus datos solo están en este teléfono. Exporta una copia de vez en cuando y guárdala (iCloud, Drive, correo…) para no perderlos si cambias de móvil.')}
       </Text>

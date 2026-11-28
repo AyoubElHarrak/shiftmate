@@ -19,7 +19,7 @@ export default function ReminderSettings() {
   return (
     <View style={styles.section} testID="reminder-settings">
       <View style={styles.row}>
-        <Text style={styles.title}>{t('Aviso para fichar')}</Text>
+        <Text style={styles.title} accessibilityRole="header">{t('Aviso para fichar')}</Text>
         <Switch value={cfg.enabled} accessibilityLabel={t('Aviso para fichar')}
           onValueChange={enabled => setReminderConfig({ ...cfg, enabled })} />
       </View>

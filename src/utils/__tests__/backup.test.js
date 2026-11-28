@@ -69,3 +69,18 @@ test('la copia incluye los turnos planificados', () => {
   expect(r.data.planned).toEqual([planned[0]])
   expect(parseBackup(buildBackup({ entries: [], jobs: [] })).data.planned).toEqual([])
 })
+
+test('la copia conserva los datos para el IRPF', () => {
+  const { buildBackup, parseBackup } = require('../backup')
+  const r = parseBackup(buildBackup({ settings: { taxProfile: { situation: 2, children: [{ birthYear: 2020 }] } } }))
+  expect(r.data.settings.taxProfile.situation).toBe(2)
+})
+
+test('el tema escala el texto y la copia guarda la accesibilidad', () => {
+  const { scaleStyles } = require('../../theme')
+  const { a11yConfig } = require('../a11y')
+  expect(scaleStyles({ a: { fontSize: 10, lineHeight: 20, color: 'red' } }, 1.3)).toEqual({ a: { fontSize: 13, lineHeight: 26, color: 'red' } })
+  expect(a11yConfig({ a11y: { textScale: 7 } })).toEqual({ textScale: 1, highContrast: false })
+  const { buildBackup, parseBackup } = require('../backup')
+  expect(parseBackup(buildBackup({ settings: { a11y: { textScale: 1.3, highContrast: true } } })).data.settings.a11y.highContrast).toBe(true)
+})

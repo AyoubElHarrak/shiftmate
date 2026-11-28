@@ -30,11 +30,12 @@ export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID
     <View style={styles.card} testID={testID}>
       <View style={styles.header}>
         <IconButton icon="chevron-left" accessibilityLabel={t('Anterior')} onPress={onPrev} />
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title} accessibilityRole="header">{title}</Text>
         <IconButton icon="chevron-right" accessibilityLabel={t('Siguiente')} onPress={onNext} />
       </View>
       <PanGestureHandler activeOffsetX={[-20, 20]} onHandlerStateChange={onHandlerStateChange}>
-        <View style={styles.chart}>
+        <View style={styles.chart} accessible accessibilityRole="image"
+          accessibilityLabel={`${title}: ${bars.map(b => `${b.label} ${b[valueKey] ? format(b[valueKey]) : '0'}`).join(', ')}`}>
           {bars.map((b, i) => (
             <View key={i} style={styles.column}>
               <Text style={styles.value}>{b[valueKey] ? format(b[valueKey]) : ''}</Text>

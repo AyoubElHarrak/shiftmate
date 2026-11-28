@@ -4,7 +4,7 @@
 // deducciones y neto) por perfil de trabajo o de todos juntos, y comparación
 // con la nómina que se cobró de verdad.
 
-import React, { useContext, useState, useMemo } from 'react'
+import React, { useContext, useState, useMemo, useEffect } from 'react'
 import { View, ScrollView, Platform, StyleSheet } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, Button, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput, useTheme } from 'react-native-paper'
@@ -26,10 +26,15 @@ import { AppContext } from '../context/AppContext'
 import { generateCsv, generateYearCsv } from '../utils/export'
 import { calcPayroll, calcYear, goalProgress, grossComposition, NO_JOB } from '../utils/payroll'
 import PayCompositionChart from '../components/PayCompositionChart'
+import PayrollSimulator from '../components/PayrollSimulator'
+import WorkLimitsCard from '../components/WorkLimitsCard'
+import StatsCard from '../components/StatsCard'
+import { yearStats } from '../utils/stats'
 import { monthComparison, yearComparison } from '../utils/payslips'
+import { applyAutoIrpf, compareWithholding } from '../utils/irpf'
 import { buildMonthReport } from '../utils/report'
 import { vacationBalance } from '../utils/absences'
-import { shareReportPdf } from '../utils/sharePdf'
+import { shareReportPdf, preloadPdf } from '../utils/sharePdf'
 import { forecastPeriod } from '../utils/planned'
 import { hoursBank } from '../utils/hoursBank'
 import { jobForShift } from '../utils/shifts'
@@ -45,7 +50,7 @@ export { eur, hrs }
 function Row({ label, value, strong, negative, muted }) {
   const styles = useStyles()
   return (
-    <View style={styles.row}>
+    <View style={styles.row} accessible accessibilityLabel={`${t(label)}: ${negative && !/^0[.,]00/.test(value) ? '−' : ''}${value}`}>
       <Text style={[styles.rowLabel, strong && styles.strong, muted && styles.muted]}>{t(label)}</Text>
       <Text style={[styles.rowValue, strong && styles.strong, negative && styles.negative, muted && styles.muted]}>
         {negative && !/^0[.,]00/.test(value) ? '−' : ''}{value}
@@ -71,6 +76,9 @@ export default function SummaryScreen() {
   const [year, setYear]             = useState(() => new Date().getFullYear())
   const [goalForm, setGoalForm]     = useState(null) // { type, value } mientras se edita
   const [slipForm, setSlipForm]     = useState(null) // { id, name, net, gross, exists } nómina real
+  const [simOpen, setSimOpen]       = useState(false)
+  // El generador de PDF (web) se carga aparte: lo pedimos ya para tenerlo listo
+  useEffect(() => { preloadPdf().catch(() => {}) }, [])
 
   // Turnos del perfil elegido (los turnos sin perfil cuentan como el primero)
   const filtered = useMemo(
@@ -96,6 +104,7 @@ export default function SummaryScreen() {
   const fmtGoal = (type, n) => (type === 'net' ? eur(n) : hrs(n))
   const yearData = useMemo(() => calcYear(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
   const y = yearData.total
+  const stats = useMemo(() => yearStats(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
 
   // Jornada de contrato y bolsa de horas
   const bank = useMemo(
@@ -120,11 +129,20 @@ export default function SummaryScreen() {
     () => yearComparison(entries, jobs, holidays, year, payslips, onlyJob),
     [entries, jobs, holidays, year, payslips, onlyJob]
   )
+  // IRPF calculado de cada perfil (aunque tenga el % puesto a mano), para
+  // compararlo con el de la nómina real
+  const calcIrpf = useMemo(() => {
+    const out = {}
+    applyAutoIrpf(jobs.map(j => ({ ...j, irpfMode: 'auto' })), { entries, holidays, settings })
+      .forEach(j => { out[j.id] = j.irpfAuto })
+    return out
+  }, [jobs, entries, holidays, settings])
   const openSlip = r => setSlipForm({
     id: r.id,
     name: r.job?.name || '',
     net: r.real ? String(r.real.net).replace('.', ',') : '',
     gross: r.real?.gross != null ? String(r.real.gross).replace('.', ',') : '',
+    irpf: r.real?.irpf != null ? String(r.real.irpf).replace('.', ',') : '',
     exists: !!r.real
   })
   const parseAmount = t => {
@@ -135,7 +153,12 @@ export default function SummaryScreen() {
     const net = parseAmount(slipForm.net)
     if (net === null) return
     const gross = parseAmount(slipForm.gross)
-    savePayslip(monthKey, slipForm.id, gross === null ? { net } : { net, gross })
+    const irpf = parseAmount(slipForm.irpf)
+    savePayslip(monthKey, slipForm.id, {
+      net,
+      ...(gross === null ? {} : { gross }),
+      ...(irpf === null || irpf > 100 ? {} : { irpf })
+    })
     setSlipForm(null)
     setSnack(t('Nómina guardada'))
   }
@@ -201,7 +224,7 @@ export default function SummaryScreen() {
       )}
 
       {/* Semana */}
-      <Text style={styles.section}>{t('Semana')}</Text>
+      <Text style={styles.section} accessibilityRole="header">{t('Semana')}</Text>
       <HoursBarChart
         testID="week-chart"
         title={weekTitle}
@@ -212,15 +235,15 @@ export default function SummaryScreen() {
       />
       <View style={styles.card} testID="week-totals">
         <View style={styles.kpis}>
-          <View style={styles.kpi}>
+          <View style={styles.kpi} accessible accessibilityLabel={`${t('Horas')}: ${hrs(week.total.hours.total)}`}>
             <Text style={styles.kpiValue}>{hrs(week.total.hours.total)}</Text>
             <Text style={styles.kpiLabel}>{t('Horas')}</Text>
           </View>
-          <View style={styles.kpi}>
+          <View style={styles.kpi} accessible accessibilityLabel={`${t('Bruto')}: ${eur(week.total.gross)}`}>
             <Text style={styles.kpiValue}>{eur(week.total.gross)}</Text>
             <Text style={styles.kpiLabel}>{t('Bruto')}</Text>
           </View>
-          <View style={styles.kpi}>
+          <View style={styles.kpi} accessible accessibilityLabel={`${t('Neto estimado')}: ${eur(week.total.net)}`}>
             <Text style={[styles.kpiValue, styles.kpiAccent]}>{eur(week.total.net)}</Text>
             <Text style={styles.kpiLabel}>{t('Neto estimado')}</Text>
           </View>
@@ -235,7 +258,7 @@ export default function SummaryScreen() {
 
 
       {/* Mes */}
-      <Text style={styles.section}>{t('Mes')}</Text>
+      <Text style={styles.section} accessibilityRole="header">{t('Mes')}</Text>
       <HoursBarChart
         testID="month-chart"
         title={monthYear(monthStart)}
@@ -270,7 +293,7 @@ export default function SummaryScreen() {
 
       {forecast.plannedCount > 0 && (
         <View style={styles.card} testID="month-forecast-card">
-          <Text style={styles.cardTitle}>{t('Previsión del mes')}</Text>
+          <Text style={styles.cardTitle} accessibilityRole="header">{t('Previsión del mes')}</Text>
           <Text style={styles.bigNet}>{eur(forecast.forecast.net)}</Text>
           <Text style={styles.bigNetLabel}>{t('Neto si trabajas lo planificado')}</Text>
           <Divider style={styles.innerDivider} />
@@ -283,7 +306,7 @@ export default function SummaryScreen() {
       )}
 
       <View style={styles.card} testID="month-payroll">
-        <Text style={styles.cardTitle}>{t('Nómina estimada')}</Text>
+        <Text style={styles.cardTitle} accessibilityRole="header">{t('Nómina estimada')}</Text>
         <Text style={styles.bigNet}>{eur(m.net)}</Text>
         <Text style={styles.bigNetLabel}>{t('Neto estimado del mes')}</Text>
         <Divider style={styles.innerDivider} />
@@ -321,11 +344,24 @@ export default function SummaryScreen() {
         {jobs.length === 0 && (
           <Text style={styles.hint}>{t('Crea un perfil en la pestaña Perfil para calcular importes.')}</Text>
         )}
+        {jobs.length > 0 && (
+          <Button compact mode="contained-tonal" icon="calculator-variant-outline" style={styles.simBtn}
+            onPress={() => setSimOpen(true)} accessibilityLabel={t('Simular cambios en la nómina')}>
+            {t('Simular: ¿y si…?')}
+          </Button>
+        )}
       </View>
+
+      <WorkLimitsCard
+        entries={filtered}
+        planned={jobFilter === ALL ? planned : planned.filter(e => jobForShift(e, jobs)?.id === jobFilter)}
+        monthStart={monthStart}
+        monthEnd={addMonths(monthStart, 1)}
+      />
 
       {bank.length > 0 && (
         <View style={styles.card} testID="hours-bank">
-          <Text style={styles.cardTitle}>{t('Jornada y bolsa de horas')}</Text>
+          <Text style={styles.cardTitle} accessibilityRole="header">{t('Jornada y bolsa de horas')}</Text>
           {bank.map((b, i) => (
             <View key={b.job.id} style={i > 0 && styles.slipSeparator}>
               {bank.length > 1 && <Text style={styles.slipJob}>{b.job.name} · {t('{n}/semana', { n: hrs(b.job.contractHours) })}</Text>}
@@ -341,7 +377,7 @@ export default function SummaryScreen() {
       )}
 
       <View style={styles.card} testID="month-payslip">
-        <Text style={styles.cardTitle}>{t('Nómina real')}</Text>
+        <Text style={styles.cardTitle} accessibilityRole="header">{t('Nómina real')}</Text>
         <Text style={styles.hintTop}>{t('Apunta lo que te pagaron este mes para compararlo con la estimación.')}</Text>
         {slipRows.map((r, i) => {
           const c = r.comparison
@@ -372,6 +408,22 @@ export default function SummaryScreen() {
               {c && c.status !== 'match' && !c.cause && (
                 <Text style={styles.hint}>{t('Apunta también el bruto de la nómina para saber de dónde viene la diferencia.')}</Text>
               )}
+              {r.real?.irpf != null && calcIrpf[r.id] && (() => {
+                const auto = calcIrpf[r.id]
+                const w = compareWithholding(r.real.irpf, auto.rate, auto.annualGross)
+                return (
+                  <View testID="irpf-compare">
+                    <Row label="IRPF de la nómina / calculado" value={`${dec(r.real.irpf)} % / ${dec(auto.rate)} %`} muted />
+                    <Text style={[styles.hint, w.status !== 'ok' && { color: w.status === 'low' ? theme.colors.error : theme.colors.primary }]}>
+                      {w.status === 'ok'
+                        ? t('Tu retención de IRPF está bien para tu situación.')
+                        : w.status === 'low'
+                          ? t('Te retienen menos de lo que te toca: en la declaración de la renta probablemente tengas que pagar (unos {n} al año).', { n: eur(w.yearly) })
+                          : t('Te retienen más de lo que te toca: en la declaración de la renta probablemente te devuelvan (unos {n} al año).', { n: eur(w.yearly) })}
+                    </Text>
+                  </View>
+                )
+              })()}
               <Button compact mode="text" icon={r.real ? 'pencil-outline' : 'plus'} style={styles.goalBtn}
                 accessibilityLabel={r.real ? t('Editar nómina real') : t('Apuntar lo cobrado')}
                 onPress={() => openSlip(r)}>
@@ -395,7 +447,7 @@ export default function SummaryScreen() {
 
 
       {/* Año */}
-      <Text style={styles.section}>{t('Año')}</Text>
+      <Text style={styles.section} accessibilityRole="header">{t('Año')}</Text>
       <HoursBarChart
         testID="year-chart"
         title={t('Horas por mes · {year}', { year })}
@@ -447,11 +499,16 @@ export default function SummaryScreen() {
         )}
       </View>
 
+      <StatsCard stats={stats} year={year} />
+
       <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
         onPress={() => exportCsv(filtered, 'año', new Date(year, 0, 1))}>
         {t('Exportar CSV del año')}
       </Button>
     </ScrollView>
+    <PayrollSimulator visible={simOpen} onDismiss={() => setSimOpen(false)}
+      entries={entriesBetween(entries, monthStart, addMonths(monthStart, 1))} jobs={jobs} holidays={holidays}
+      monthStart={monthStart} jobId={onlyJob} />
     <Portal>
       <Dialog visible={!!goalForm} onDismiss={() => setGoalForm(null)}>
         <Dialog.Title>{t('Objetivo mensual')}</Dialog.Title>
@@ -504,7 +561,16 @@ export default function SummaryScreen() {
             value={slipForm?.gross || ''}
             onChangeText={t => setSlipForm(f => ({ ...f, gross: t.replace(/[^0-9.,]/g, '') }))}
           />
-          <Text style={styles.hint}>{t('El neto es lo que te ingresaron; el bruto aparece en la nómina como «Total devengado».')}</Text>
+          <TextInput
+            mode="outlined"
+            label={t('IRPF de la nómina (%, opcional)')}
+            accessibilityLabel={t('Porcentaje de IRPF de la nómina')}
+            keyboardType="decimal-pad"
+            value={slipForm?.irpf || ''}
+            onChangeText={t => setSlipForm(f => ({ ...f, irpf: t.replace(/[^0-9.,]/g, '') }))}
+            style={styles.slipInputTop}
+          />
+          <Text style={styles.hint}>{t('El neto es lo que te ingresaron; el bruto aparece en la nómina como «Total devengado». El % de IRPF viene junto a la retención.')}</Text>
         </Dialog.Content>
         <Dialog.Actions>
           {slipForm?.exists && (
@@ -555,9 +621,11 @@ const useStyles = makeStyles(t => ({
   slipStatus:   { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
   slipStatusText: { fontFamily: font.semibold, marginLeft: 6, flexShrink: 1 },
   slipInput:    { marginBottom: 8 },
+  slipInputTop: { marginTop: 8 },
   hint:         { fontFamily: font.regular, marginTop: 8, color: t.colors.muted, fontSize: 13 },
   progress:     { height: 8, borderRadius: 4, marginTop: 10, overflow: 'hidden' },
   progressBar:  { height: 8, backgroundColor: t.colors.track },
   goalBtn:      { alignSelf: 'flex-end' },
+  simBtn:       { alignSelf: 'flex-start', marginTop: 10, borderRadius: 12 },
   segmented:    { marginBottom: 12 }
 }))

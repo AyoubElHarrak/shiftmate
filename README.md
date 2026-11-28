@@ -22,6 +22,14 @@
 - **Exportar CSV** de la semana, del mes o del año, listo para Excel en español.
 - **Copia de seguridad**: exportar todos los datos a un archivo JSON e importarlos de nuevo (en Configurar).
 - **Idiomas**: español, inglés y catalán (en Configurar; por defecto, el del teléfono).
+- **Simulador de nómina**: en Resumen, «Simular: ¿y si…?» suma turnos de más (de día o de noche, en festivo) o una subida de sueldo y enseña el neto del mes al momento.
+- **IRPF calculado**: con tus datos (situación familiar, hijos, ascendientes, discapacidad, contrato, hipoteca anterior a 2013) en Configurar, el perfil puede calcular el % de retención con el método de Hacienda. Al apuntar el % de tu nómina real, avisa si te retienen de menos o de más.
+- **Finiquito e indemnización**: en Perfil, según la fecha de alta y el motivo (baja voluntaria, fin de contrato, despido objetivo, improcedente o disciplinario).
+- **Control de jornada**: avisos de más de 9 h al día, menos de 12 h de descanso entre jornadas, más de 6 días seguidos, más de 40 h semanales de media y más de 80 horas extra al año (Estatuto de los Trabajadores; límites ajustables en Configurar).
+- **Cambios de turno**: apunta «hice el turno de Ana» o «Ana hizo el mío» y la app lleva quién debe turnos a quién.
+- **Estadísticas**: neto y bruto por hora, media semanal, mejor mes, día que más trabajas y comparación con el año anterior.
+- **Exportar al calendario**: archivo .ics con tus turnos (y los planificados) para el calendario del iPhone, Google u Outlook.
+- **Accesibilidad**: tamaño de texto (A, A+, A++), alto contraste y etiquetas para VoiceOver.
 
 ## 🧮 Cómo se calcula
 
@@ -35,6 +43,9 @@
 - Los turnos sin perfil usan el primer perfil.
 - **Horas extra**: si el perfil tiene jornada semanal, las horas que la superan en cada semana (lunes–domingo) cobran además el plus de horas extra. En el resumen mensual, una semana partida entre dos meses se evalúa por partes.
 - Los **descansos no retribuidos** de un turno se restan de sus horas, en proporción entre normales, nocturnas y festivas.
+
+- **IRPF calculado**: bruto anual previsto (el que pongas, o la media de tus meses × 12 + pagas extra, o la jornada de contrato) − Seguridad Social − reducción por rendimientos del trabajo − 2.000 € de gastos; cuota = escala(base) − escala(mínimo personal y familiar), con el tope del 43 % para sueldos bajos; tipo = cuota / bruto. Las tablas de cada año están en `src/data/irpf.js` (las de 2026 indican qué cifras están comprobadas). País Vasco y Navarra tienen tablas propias y no se calculan.
+- **Finiquito**: días del último mes + vacaciones generadas y no disfrutadas + parte generada de la próxima paga extra. **Indemnización**: 33 días por año (45 antes del 12/02/2012) en el despido improcedente, 20 en el objetivo y 12 en el fin de contrato temporal, con sus topes; salario diario = bruto anual / 365.
 
 Es una **estimación**: una nómina real puede tener prorratas, topes de cotización y otros conceptos.
 

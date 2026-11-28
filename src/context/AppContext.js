@@ -11,6 +11,8 @@ import { openShift, closeShift } from '../utils/shifts'
 import { markDays, clearDays, sanitizeAbsences } from '../utils/absences'
 import { sanitizePayslips, setPayslip } from '../utils/payslips'
 import { setLanguage, setMoneyHidden } from '../i18n'
+import { applyAutoIrpf } from '../utils/irpf'
+import { sanitizeSwaps, settleWith } from '../utils/swaps'
 import { sanitizePlanned, withoutOverlapping, addPlannedShifts, confirmPlanned as confirmPlannedList } from '../utils/planned'
 
 export const AppContext = createContext()
@@ -25,6 +27,7 @@ const ACTIVE_KEY   = 'activeShift'    // fichaje en curso { start, jobId } o nul
 const ABSENCES_KEY = 'absences'       // { 'yyyy-MM-dd': 'vacation' | 'sick' | 'off' }
 const PAYSLIPS_KEY = 'payslips'       // { 'yyyy-MM': { [jobId]: { net, gross? } } }
 const PLANNED_KEY  = 'plannedShifts'  // turnos planificados (cuadrante), aún no trabajados
+const SWAPS_KEY    = 'shiftSwaps'     // cambios de turno con compañeros
 const COUNTRY      = 'ES'
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -36,13 +39,14 @@ export const migrateEntries = list =>
 
 export function AppProvider({ children }) {
   const [entries, setEntries]               = useState([])
-  const [jobs, setJobs]                     = useState([])
+  const [rawJobs, setJobs]                  = useState([])
   const [holidaysByYear, setHolidaysByYear] = useState({})
   const [activeShift, setActiveShift]       = useState(null)
   const [settings, setSettings]             = useState({ region: null, customHolidays: [] })
   const [absences, setAbsences]             = useState({})
   const [payslips, setPayslips]             = useState({})
   const [planned, setPlanned]               = useState([])
+  const [swaps, setSwaps]                   = useState([])
   const [loaded, setLoaded]                 = useState(false)
   const fetchingYears = useRef(new Set())
 
@@ -50,7 +54,7 @@ export function AppProvider({ children }) {
   useEffect(() => {
     ;(async () => {
       try {
-        const [e, j, h, a, st, ab, ps, pl] = await Promise.all([
+        const [e, j, h, a, st, ab, ps, pl, sw] = await Promise.all([
           AsyncStorage.getItem(ENTRIES_KEY),
           AsyncStorage.getItem(JOBS_KEY),
           AsyncStorage.getItem(HOLIDAYS_KEY),
@@ -58,7 +62,8 @@ export function AppProvider({ children }) {
           AsyncStorage.getItem(SETTINGS_KEY),
           AsyncStorage.getItem(ABSENCES_KEY),
           AsyncStorage.getItem(PAYSLIPS_KEY),
-          AsyncStorage.getItem(PLANNED_KEY)
+          AsyncStorage.getItem(PLANNED_KEY),
+          AsyncStorage.getItem(SWAPS_KEY)
         ])
         AsyncStorage.removeItem(OLD_HOLIDAYS_KEY)
         if (e) setEntries(migrateEntries(JSON.parse(e)))
@@ -69,6 +74,7 @@ export function AppProvider({ children }) {
         if (ab) setAbsences(sanitizeAbsences(JSON.parse(ab)))
         if (ps) setPayslips(sanitizePayslips(JSON.parse(ps)))
         if (pl) setPlanned(migrateIds(sanitizePlanned(JSON.parse(pl))))
+        if (sw) setSwaps(sanitizeSwaps(JSON.parse(sw)))
       } catch (err) {
         console.error('Error loading data', err)
       } finally {
@@ -84,8 +90,8 @@ export function AppProvider({ children }) {
   }, [entries, loaded])
 
   useEffect(() => {
-    if (loaded) AsyncStorage.setItem(JOBS_KEY, JSON.stringify(jobs))
-  }, [jobs, loaded])
+    if (loaded) AsyncStorage.setItem(JOBS_KEY, JSON.stringify(rawJobs))
+  }, [rawJobs, loaded])
 
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(HOLIDAYS_KEY, JSON.stringify(holidaysByYear))
@@ -106,6 +112,10 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(PLANNED_KEY, JSON.stringify(planned))
   }, [planned, loaded])
+
+  useEffect(() => {
+    if (loaded) AsyncStorage.setItem(SWAPS_KEY, JSON.stringify(swaps))
+  }, [swaps, loaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -138,6 +148,14 @@ export function AppProvider({ children }) {
   // …y solo las fechas, que es lo que usan los cálculos.
   const holidays = useMemo(() => holidayList.map(h => h.date), [holidayList])
 
+  // Perfiles para los cálculos: con «IRPF calculado», el % sale de tu
+  // situación personal y del bruto anual previsto (ver utils/irpf.js).
+  // Perfil edita rawJobs, que es lo que se guarda.
+  const jobs = useMemo(
+    () => applyAutoIrpf(rawJobs, { entries, holidays, settings }),
+    [rawJobs, entries, holidays, settings]
+  )
+
   const setRegion = region => setSettings(s => ({ ...s, region }))
   const setMonthlyGoal = monthlyGoal => setSettings(s => ({ ...s, monthlyGoal }))
   const addCustomHoliday = h => setSettings(s => ({
@@ -149,6 +167,10 @@ export function AppProvider({ children }) {
   const setRosterConfig = roster => setSettings(s => ({ ...s, roster }))
   const setLanguagePref = language => setSettings(s => ({ ...s, language }))
   const setReminderConfig = reminder => setSettings(s => ({ ...s, reminder }))
+  const setTaxProfile = taxProfile => setSettings(s => ({ ...s, taxProfile }))
+  const setWorkLimits = workLimits => setSettings(s => ({ ...s, workLimits }))
+  const setA11y = a11y => setSettings(s => ({ ...s, a11y }))
+  const setJobStartDate = (jobId, iso) => setSettings(s => ({ ...s, jobStartDates: { ...(s.jobStartDates || {}), [jobId]: iso } }))
   const toggleHideMoney = () => setSettings(s => ({ ...s, hideMoney: !s.hideMoney }))
   // Avisos para fichar descartados (solo mientras la app está abierta)
   const [dismissedReminders, setDismissed] = useState([])
@@ -190,6 +212,11 @@ export function AppProvider({ children }) {
     return r.confirmed
   }
 
+  // Cambios de turno con compañeros
+  const addSwap    = swap => setSwaps(prev => [...prev, { ...swap, id: swap.id || newId() }])
+  const deleteSwap = id => setSwaps(prev => prev.filter(s => s.id !== id))
+  const settleSwaps = person => setSwaps(prev => settleWith(prev, person))
+
   // Fichaje en tiempo real
   const clockIn  = jobId => setActiveShift(openShift(jobId))
   const cancelClock = () => setActiveShift(null)
@@ -205,12 +232,13 @@ export function AppProvider({ children }) {
   }
 
   // Restaurar una copia de seguridad (sustituye turnos, perfiles y ajustes)
-  const restoreBackup = ({ entries: e, jobs: j, settings: st, absences: ab, payslips: ps, planned: pl }) => {
+  const restoreBackup = ({ entries: e, jobs: j, settings: st, absences: ab, payslips: ps, planned: pl, swaps: sw }) => {
     setEntries(e)
     setPlanned(pl || [])
     setJobs(j)
     setAbsences(ab || {})
     setPayslips(ps || {})
+    setSwaps(sw || [])
     setSettings(prev => ({ ...prev, region: null, customHolidays: [], monthlyGoal: null, vacation: undefined, ...st }))
   }
 
@@ -228,6 +256,7 @@ export function AppProvider({ children }) {
       loaded,
       entries,
       jobs,
+      rawJobs,
       holidays,
       holidayList,
       settings,
@@ -241,6 +270,10 @@ export function AppProvider({ children }) {
       setVacationConfig,
       setRosterConfig,
       setReminderConfig,
+      setTaxProfile,
+      setWorkLimits,
+      setA11y,
+      setJobStartDate,
       setLanguagePref,
       language: settings.language,
       hideMoney: !!settings.hideMoney,
@@ -254,6 +287,10 @@ export function AppProvider({ children }) {
       updatePlanned,
       deletePlanned,
       confirmPlanned,
+      swaps,
+      addSwap,
+      deleteSwap,
+      settleSwaps,
       activeShift,
       clockIn,
       clockOut,

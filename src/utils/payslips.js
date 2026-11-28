@@ -3,7 +3,7 @@
 // Nóminas reales: lo que el usuario cobró de verdad cada mes, por perfil de
 // trabajo, para compararlo con la nómina estimada por la app.
 //
-// Se guardan como { 'yyyy-MM': { [jobId]: { net, gross? } } }. El neto es
+// Se guardan como { 'yyyy-MM': { [jobId]: { net, gross?, irpf? } } } (irpf en %). El neto es
 // obligatorio; el bruto es opcional y sirve para saber dónde está la
 // diferencia: si el bruto coincide pero el neto no, la diferencia está en
 // las deducciones (IRPF, Seguridad Social…); si el bruto ya no coincide,
@@ -34,8 +34,13 @@ export function sanitizePayslips(raw) {
       const net = num(p?.net)
       if (net === null || net < 0) continue
       const gross = num(p?.gross)
+      const irpf = num(p?.irpf)
       out[month] = out[month] || {}
-      out[month][id] = gross !== null && gross >= 0 ? { net, gross } : { net }
+      out[month][id] = {
+        net,
+        ...(gross !== null && gross >= 0 ? { gross } : {}),
+        ...(irpf !== null && irpf >= 0 && irpf <= 100 ? { irpf } : {})
+      }
     }
   }
   return out

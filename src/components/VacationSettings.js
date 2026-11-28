@@ -23,7 +23,7 @@ export default function VacationSettings() {
 
   return (
     <View style={styles.section} testID="vacation-settings">
-      <Text style={styles.title}>{t('Vacaciones')}</Text>
+      <Text style={styles.title} accessibilityRole="header">{t('Vacaciones')}</Text>
       <SegmentedButtons
         value={mode}
         onValueChange={m => {

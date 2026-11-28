@@ -55,6 +55,10 @@ import HideMoneyButton from '../components/HideMoneyButton'
 import { weekText, shareText } from '../utils/shareWeek'
 import { useT, getLanguage, dec, moneyNum, capitalize, dayLong, dayShort, monthYear } from '../i18n'
 import ClockReminder from '../components/ClockReminder'
+import { warningText } from '../components/WorkLimitsCard'
+import ShiftSwaps from '../components/ShiftSwaps'
+import IcsExport from '../components/IcsExport'
+import { dayWarnings } from '../utils/workLimits'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
@@ -118,6 +122,7 @@ export default function CalendarScreen() {
   const [vacationForm, setVacationForm] = useState(null) // { allowance, mode }
   const [roster, setRoster] = useState(null)             // cuadrante rotativo en edición
   const [rosterPicker, setRosterPicker] = useState(null) // { key: 'M'|'T'|'N', field: 'from'|'to' }
+  const [icsOpen, setIcsOpen] = useState(false)
 
   // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
@@ -287,7 +292,16 @@ export default function CalendarScreen() {
     } else if (form.id) updateEntry(shift)
     else addEntry(shift)
     setForm(null)
-    setSnack(form.id ? t('Turno actualizado') : isPlanned ? t('Turno planificado') : t('Turno guardado'))
+    // Aviso si el turno no respeta los límites de jornada o descanso
+    const others = list => list.filter(e => e.id !== shift.id)
+    const day0 = parseISO(selectedDay)
+    const warn = dayWarnings({
+      entries: isPlanned ? entries : [...others(entries), shift],
+      planned: isPlanned ? [...others(planned), shift] : planned,
+      from: addDays(day0, -1), to: addDays(day0, 2), settings
+    }).find(w => w.type !== 'streak' || w.day >= selectedDay)
+    const done = form.id ? t('Turno actualizado') : isPlanned ? t('Turno planificado') : t('Turno guardado')
+    setSnack(warn ? `${done}. ${t('Ojo')}: ${warningText(warn, settings)}` : done)
   }
 
   const confirmOne = shift => {
@@ -374,6 +388,8 @@ export default function CalendarScreen() {
           subtitle={capitalize(dayLong(new Date()))}
           right={<View style={styles.headerActions}>
             <HideMoneyButton />
+            <IconButton icon="calendar-export" mode="contained-tonal" testID="export-ics"
+              accessibilityLabel={t('Exportar al calendario')} onPress={() => setIcsOpen(true)} />
             <IconButton icon="share-variant" mode="contained-tonal" testID="share-week"
               accessibilityLabel={t('Compartir los turnos de la semana')} onPress={shareWeek} />
           </View>}
@@ -381,17 +397,17 @@ export default function CalendarScreen() {
 
         <ClockReminder onDone={setSnack} />
         <View style={styles.hero} testID="month-hero">
-          <Text style={styles.heroLabel}>{monthYear(visibleMonth)}</Text>
+          <Text style={styles.heroLabel} accessibilityRole="header">{monthYear(visibleMonth)}</Text>
           <View style={styles.heroRow}>
-            <View style={[styles.heroStat, styles.heroStatHours]}>
+            <View style={[styles.heroStat, styles.heroStatHours]} accessible accessibilityLabel={`${t('Horas')}: ${num(monthTotals.hours)} h`}>
               <Text style={styles.heroValue}>{num(monthTotals.hours)}<Text style={styles.heroUnit}> h</Text></Text>
               <Text style={styles.heroCaption}>{t('Horas')}</Text>
             </View>
-            <View style={styles.heroStat}>
+            <View style={styles.heroStat} accessible accessibilityLabel={`${t('Turnos')}: ${monthTotals.shifts}`}>
               <Text style={styles.heroValue}>{monthTotals.shifts}</Text>
               <Text style={styles.heroCaption}>{t('Turnos')}</Text>
             </View>
-            <View style={[styles.heroStat, styles.heroStatWide]}>
+            <View style={[styles.heroStat, styles.heroStatWide]} accessible accessibilityLabel={`${t('Neto estimado')}: ${moneyNum(monthTotals.net)} €`}>
               <Text style={styles.heroValue}>{moneyNum(monthTotals.net)}<Text style={styles.heroUnit}> €</Text></Text>
               <Text style={styles.heroCaption}>{t('Neto estimado')}</Text>
             </View>
@@ -553,6 +569,9 @@ export default function CalendarScreen() {
         <Button mode="outlined" icon="calendar-sync" onPress={openRoster} style={styles.absenceBtn}>
           {t('Cuadrante rotativo desde este día')}
         </Button>
+
+        <ShiftSwaps day={selectedDay} />
+        <IcsExport visible={icsOpen} onDismiss={() => setIcsOpen(false)} month={visibleMonth} onDone={setSnack} />
 
         {copied && (
           <View style={styles.pasteRow}>
@@ -874,7 +893,7 @@ export default function CalendarScreen() {
         }}
       />
 
-      <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={2000}>
+      <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={snack.length > 40 ? 6000 : 2000}>
         {snack}
       </Snackbar>
     </View>

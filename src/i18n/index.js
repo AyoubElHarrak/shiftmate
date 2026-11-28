@@ -13,7 +13,10 @@
 
 import { useContext } from 'react'
 import { format as fnsFormat } from 'date-fns'
-import { es as esLocale, enUS, ca as caLocale } from 'date-fns/locale'
+// Solo los tres idiomas (importar 'date-fns/locale' metía todos en la web)
+import { es as esLocale } from 'date-fns/locale/es'
+import { enUS } from 'date-fns/locale/en-US'
+import { ca as caLocale } from 'date-fns/locale/ca'
 import en from './en'
 import ca from './ca'
 
