@@ -96,3 +96,20 @@ describe('fichaje en tiempo real', () => {
     expect(elapsedLabel(new Date(2025, 2, 3, 8, 0).toISOString(), new Date(2025, 2, 3, 9, 5, 7))).toBe('1:05:07')
   })
 })
+
+test('frequentShifts: los más repetidos primero, mínimo 2 veces', () => {
+  const { frequentShifts } = require('../shifts')
+  const mk = (day, f, t, jobId) => ({ jobId, ...buildShift(day, hm(f), hm(t)) })
+  const list = [
+    mk('2025-03-03', 8, 15, 'h'), mk('2025-03-04', 8, 15, 'h'), mk('2025-03-05', 8, 15, 'h'),
+    mk('2025-03-06', 22, 6, 'h'), mk('2025-03-07', 22, 6, 'h'),
+    mk('2025-03-08', 18, 23, 'b'), mk('2025-03-09', 18, 23, 'b'),
+    mk('2025-03-10', 10, 11, 'b') // solo una vez
+  ]
+  const r = frequentShifts(list)
+  expect(r.map(g => [g.jobId, g.from.hours, g.to.hours, g.count])).toEqual([
+    ['h', 8, 15, 3], ['b', 18, 23, 2], ['h', 22, 6, 2]
+  ])
+  expect(frequentShifts(list, 1)).toHaveLength(1)
+  expect(frequentShifts([])).toEqual([])
+})

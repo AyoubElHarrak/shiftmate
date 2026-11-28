@@ -96,3 +96,33 @@ export function elapsedLabel(startIso, now = new Date()) {
   const s = secs % 60
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
+
+/**
+ * Turnos más repetidos (mismo perfil y mismas horas), para añadirlos con un
+ * toque. Solo los que se repiten al menos 2 veces; los más usados primero y,
+ * a igualdad, los más recientes.
+ * @returns {Array<{ jobId, from: {hours, minutes}, to: {hours, minutes}, count }>}
+ */
+export function frequentShifts(entries, limit = 4) {
+  const groups = new Map()
+  for (const e of Array.isArray(entries) ? entries : []) {
+    if (!e?.start || !e?.end) continue
+    const [s, en] = normalizeShift(e.start, e.end)
+    const key = `${e.jobId || ''}|${format(s, 'HH:mm')}|${format(en, 'HH:mm')}`
+    const g = groups.get(key) || {
+      jobId: e.jobId || null,
+      from:  { hours: s.getHours(), minutes: s.getMinutes() },
+      to:    { hours: en.getHours(), minutes: en.getMinutes() },
+      count: 0,
+      last:  0
+    }
+    g.count += 1
+    g.last = Math.max(g.last, s.getTime())
+    groups.set(key, g)
+  }
+  return [...groups.values()]
+    .filter(g => g.count >= 2)
+    .sort((a, b) => b.count - a.count || b.last - a.last)
+    .slice(0, limit)
+    .map(({ last, ...g }) => g)
+}

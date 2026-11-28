@@ -29,7 +29,8 @@ import {
   findOverlap,
   shiftHours,
   shiftLabel,
-  jobForShift
+  jobForShift,
+  frequentShifts
 } from '../utils/shifts'
 
 // Configuración locale español
@@ -92,6 +93,8 @@ export default function CalendarScreen() {
     const last = [...entries].sort((a, b) => parseISO(b.start) - parseISO(a.start))[0]
     return last?.jobId && jobs.some(j => j.id === last.jobId) ? last.jobId : jobs[0]?.id
   }, [entries, jobs])
+
+  const frequent = useMemo(() => frequentShifts(entries), [entries])
 
   const openNew = () => {
     setFormError('')
@@ -204,6 +207,28 @@ export default function CalendarScreen() {
         <Dialog visible={!!form && !picker} onDismiss={() => setForm(null)}>
           <Dialog.Title>{form?.id ? 'Editar turno' : 'Nuevo turno'}</Dialog.Title>
           <Dialog.Content>
+            {!form?.id && frequent.length > 0 && (
+              <>
+                <Text style={styles.fieldLabel}>Frecuentes</Text>
+                <View style={styles.chips}>
+                  {frequent.map((f, i) => {
+                    const name = jobs.find(j => j.id === f.jobId)?.name
+                    const label = `${hmLabel(f.from)}–${hmLabel(f.to)}${name && jobs.length > 1 ? ` · ${name}` : ''}`
+                    return (
+                      <Chip key={i} icon="history" compact style={styles.chip}
+                        accessibilityLabel={`Frecuente: ${label}`}
+                        onPress={() => {
+                          setFormError('')
+                          setForm(fm => ({ ...fm, from: f.from, to: f.to,
+                            jobId: jobs.some(j => j.id === f.jobId) ? f.jobId : fm.jobId }))
+                        }}>
+                        {label}
+                      </Chip>
+                    )
+                  })}
+                </View>
+              </>
+            )}
             {jobs.length > 0 && (
               <>
                 <Text style={styles.fieldLabel}>Perfil de trabajo</Text>
