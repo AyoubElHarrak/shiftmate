@@ -1,0 +1,105 @@
+// src/utils/payroll.js
+//
+// Nómina estimada a partir de los turnos y los perfiles de trabajo.
+//
+// Por cada perfil:
+//   bruto por horas = horas × salario base + pluses de nocturnidad y festivos
+//   conceptos extra (+ €/mes)        → se suman al bruto (tributan)
+//   IRPF %, SS %, otras deducciones % → se descuentan del bruto
+//   otros conceptos (€/mes)          → se suman al neto (no tributan:
+//                                       dietas, transporte…)
+//   neto = bruto − deducciones + otros conceptos
+//
+// Los importes mensuales fijos (conceptos extra y otros conceptos) solo se
+// aplican en el resumen mensual (`includeMonthly: true`) y solo a los perfiles
+// con algún turno en ese mes.
+
+import { calcSummary } from './calculations'
+import { jobForShift } from './shifts'
+
+const round2 = n => Math.round(n * 100) / 100
+const num    = v => {
+  const n = parseFloat(String(v ?? '').replace(',', '.'))
+  return Number.isFinite(n) ? n : 0
+}
+const sumAmounts = list =>
+  (Array.isArray(list) ? list : []).reduce((s, c) => s + num(c?.amount), 0)
+
+const NO_JOB = '__sin_perfil__'
+
+/** Nómina de un único perfil para una lista de turnos. */
+export function calcJobPayroll(entries, job = {}, holidays = [], { includeMonthly = false } = {}) {
+  const { hours, pay } = calcSummary(entries, job, holidays)
+  const hourly = pay.total
+
+  const extras     = includeMonthly ? sumAmounts(job.earningsExtras) : 0
+  const gross      = hourly + extras
+  const irpf       = gross * num(job.irpfReduction) / 100
+  const ss         = gross * num(job.socialSecurityReduction) / 100
+  const other      = gross * sumAmounts(job.deductionExtras) / 100
+  const deductions = irpf + ss + other
+  const nonTaxable = includeMonthly ? sumAmounts(job.otherConcepts) : 0
+
+  return {
+    hours,
+    pay,
+    extras:     round2(extras),
+    gross:      round2(gross),
+    deductions: {
+      irpf:  round2(irpf),
+      ss:    round2(ss),
+      other: round2(other),
+      total: round2(deductions)
+    },
+    nonTaxable: round2(nonTaxable),
+    net:        round2(gross - deductions + nonTaxable)
+  }
+}
+
+/**
+ * Nómina de varios perfiles: agrupa los turnos por perfil, calcula cada uno
+ * y suma los totales.
+ * @returns {{ byJob: Array<{ job, ...payroll }>, total: payroll }}
+ */
+export function calcPayroll(entries, jobs = [], holidays = [], options = {}) {
+  const groups = new Map()
+  for (const e of Array.isArray(entries) ? entries : []) {
+    if (!e || !e.start || !e.end) continue
+    const job = jobForShift(e, jobs)
+    const key = job ? job.id : NO_JOB
+    if (!groups.has(key)) groups.set(key, { job, entries: [] })
+    groups.get(key).entries.push(e)
+  }
+
+  const byJob = [...groups.values()].map(({ job, entries: list }) => ({
+    job: job || null,
+    ...calcJobPayroll(list, job || {}, holidays, options)
+  }))
+
+  const add = path => round2(byJob.reduce((s, r) => s + path(r), 0))
+  const total = {
+    hours: {
+      total:   add(r => r.hours.total),
+      normal:  add(r => r.hours.normal),
+      night:   add(r => r.hours.night),
+      holiday: add(r => r.hours.holiday)
+    },
+    pay: {
+      base:    add(r => r.pay.base),
+      night:   add(r => r.pay.night),
+      holiday: add(r => r.pay.holiday),
+      total:   add(r => r.pay.total)
+    },
+    extras:     add(r => r.extras),
+    gross:      add(r => r.gross),
+    deductions: {
+      irpf:  add(r => r.deductions.irpf),
+      ss:    add(r => r.deductions.ss),
+      other: add(r => r.deductions.other),
+      total: add(r => r.deductions.total)
+    },
+    nonTaxable: add(r => r.nonTaxable),
+    net:        add(r => r.net)
+  }
+  return { byJob, total }
+}

@@ -25,8 +25,8 @@ const FIELD_LABELS = {
   hourlyRate:              'Salario base (€/h)',
   extraNightRate:          'Plus nocturnidad (€/h)',
   extraHolidayRate:        'Plus festivos (€/h)',
-  irpfReduction:           'Reducción IRPF (%)',
-  socialSecurityReduction: 'Reducción SS (%)'
+  irpfReduction:           'Retención IRPF (%)',
+  socialSecurityReduction: 'Seguridad Social (%)'
 }
 
 // Validación
@@ -188,7 +188,7 @@ export default function SalaryConfigScreen() {
               {({ push, remove }) => (
                 <>
                   <Divider style={styles.divider}/>
-                  <Text style={styles.subTitle}>Conceptos extra (+)</Text>
+                  <Text style={styles.subTitle}>Conceptos extra (+ €/mes, tributan)</Text>
                   {Array.isArray(values.earningsExtras) && values.earningsExtras.map((_, i) => (
                     <View key={i} style={styles.row}>
                       <TextInput
@@ -221,7 +221,7 @@ export default function SalaryConfigScreen() {
             </FieldArray>
 
             {/* BLOQUE 2: DEDUCCIONES */}
-            <Text style={styles.blockTitle}>2. Deducciones (%)</Text>
+            <Text style={styles.blockTitle}>2. Deducciones (% del bruto)</Text>
             {['irpfReduction', 'socialSecurityReduction'].map(field => (
               <React.Fragment key={field}>
                 <TextInput
@@ -243,7 +243,7 @@ export default function SalaryConfigScreen() {
               {({ push, remove }) => (
                 <>
                   <Divider style={styles.divider}/>
-                  <Text style={styles.subTitle}>Otras deducciones (-)</Text>
+                  <Text style={styles.subTitle}>Otras deducciones (% del bruto)</Text>
                   {Array.isArray(values.deductionExtras) && values.deductionExtras.map((_, i) => (
                     <View key={i} style={styles.row}>
                       <TextInput
@@ -276,7 +276,8 @@ export default function SalaryConfigScreen() {
             </FieldArray>
 
             {/* BLOQUE 3: OTROS CONCEPTOS */}
-            <Text style={styles.blockTitle}>3. Otros conceptos (€)</Text>
+            <Text style={styles.blockTitle}>3. Otros conceptos (+ €/mes, no tributan)</Text>
+            <Text style={styles.hint}>Dietas, plus de transporte… Se suman al neto.</Text>
             <FieldArray name="otherConcepts">
               {({ push, remove }) => (
                 <>
@@ -353,6 +354,7 @@ const styles = StyleSheet.create({
   addButton:       { alignSelf:'flex-start', marginBottom:12 },
 
   error:           { color:'red', marginBottom:8, marginLeft:4 },
+  hint:            { color:'#6B7280', fontSize:13, marginBottom:8 },
   saveButton:      { marginTop:12 },
   deleteButton:    { marginTop:8 }
 })

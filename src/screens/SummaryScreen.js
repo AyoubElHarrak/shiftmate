@@ -1,204 +1,187 @@
 // src/screens/SummaryScreen.js
+//
+// Resumen semanal y mensual: horas, gráfica y nómina estimada (bruto,
+// deducciones y neto) por perfil de trabajo o de todos juntos.
 
-import React, { useContext, useState, useEffect, useMemo } from 'react'
-import { View, StyleSheet } from 'react-native'
-import { Text, Button } from 'react-native-paper'
-import WeekDistribution from '../components/WeekDistribution'
-import MonthSummary      from '../components/MonthSummary'
-import { AppContext }    from '../context/AppContext'
+import React, { useContext, useState, useMemo } from 'react'
+import { View, StyleSheet, ScrollView } from 'react-native'
+import { Text, Button, Chip, Divider } from 'react-native-paper'
 import {
   startOfMonth,
-  endOfMonth,
   startOfWeek,
   addMonths,
   addWeeks,
-  addDays
+  addDays,
+  format
 } from 'date-fns'
-import { format }       from 'date-fns'
-import { es }           from 'date-fns/locale'
-import { generateCsv }  from '../utils/export'
-import { calcSummary }  from '../utils/calculations'
-import { File, Paths }  from 'expo-file-system'
-import * as Sharing     from 'expo-sharing'
+import { es } from 'date-fns/locale'
+import { File, Paths } from 'expo-file-system'
+import * as Sharing from 'expo-sharing'
+
+import HoursBarChart from '../components/HoursBarChart'
+import { AppContext } from '../context/AppContext'
+import { generateCsv } from '../utils/export'
+import { calcPayroll } from '../utils/payroll'
+import { jobForShift } from '../utils/shifts'
+import { entriesBetween, weekBars, monthBars } from '../utils/periods'
+
+const ALL = 'todos'
+export const eur = n => `${(n || 0).toFixed(2).replace('.', ',')} €`
+const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
+export const hrs = n => `${(n || 0).toFixed(2).replace('.', ',')} h`
+
+function Row({ label, value, strong, negative, muted }) {
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.rowLabel, strong && styles.strong, muted && styles.muted]}>{label}</Text>
+      <Text style={[styles.rowValue, strong && styles.strong, negative && styles.negative, muted && styles.muted]}>
+        {negative ? '−' : ''}{value}
+      </Text>
+    </View>
+  )
+}
 
 export default function SummaryScreen() {
   const { entries = [], jobs = [], holidays = [] } = useContext(AppContext)
 
-  const today = new Date()
-  const [monthStart, setMonthStart] = useState(startOfMonth(today))
-  const [weekStart, setWeekStart]   = useState(
-    startOfWeek(startOfMonth(today), { weekStartsOn: 1 })
+  const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
+  const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()))
+  const [jobFilter, setJobFilter]   = useState(ALL)
+
+  // Turnos del perfil elegido (los turnos sin perfil cuentan como el primero)
+  const filtered = useMemo(
+    () => jobFilter === ALL ? entries : entries.filter(e => jobForShift(e, jobs)?.id === jobFilter),
+    [entries, jobs, jobFilter]
   )
 
-  // Cuando cambie el mes, reseteamos la semana al primer lunes de ese mes
-  useEffect(() => {
-    setWeekStart(startOfWeek(monthStart, { weekStartsOn: 1 }))
-  }, [monthStart])
+  const weekEntries  = useMemo(() => entriesBetween(filtered, weekStart, addWeeks(weekStart, 1)), [filtered, weekStart])
+  const monthEntries = useMemo(() => entriesBetween(filtered, monthStart, addMonths(monthStart, 1)), [filtered, monthStart])
 
-  // Handlers de swipe de mes
-  const handleMonthLeft  = () => setMonthStart(m => addMonths(m, -1))
-  const handleMonthRight = () => setMonthStart(m => addMonths(m, +1))
-
-  // Handlers de swipe de semana, limitados al mes activo
-  const handleWeekLeft = () => {
-    const prev = addWeeks(weekStart, -1)
-    if (prev >= startOfMonth(monthStart)) setWeekStart(prev)
-  }
-  const handleWeekRight = () => {
-    const next = addWeeks(weekStart, +1)
-    if (next <= endOfMonth(monthStart)) setWeekStart(next)
-  }
-
-  // Filtrar entradas de la semana y del mes
-  const weekEntries = useMemo(
-    () =>
-      entries.filter(e => {
-        const d = new Date(e.start)
-        return d >= weekStart && d < addWeeks(weekStart, 1)
-      }),
-    [entries, weekStart]
+  const week  = useMemo(() => calcPayroll(weekEntries, jobs, holidays), [weekEntries, jobs, holidays])
+  const month = useMemo(
+    () => calcPayroll(monthEntries, jobs, holidays, { includeMonthly: true }),
+    [monthEntries, jobs, holidays]
   )
-  const monthEntries = useMemo(
-    () =>
-      entries.filter(e => {
-        const d = new Date(e.start)
-        return d >= monthStart && d <= endOfMonth(monthStart)
-      }),
-    [entries, monthStart]
-  )
+  const m = month.total
 
-  // Horas (normales, nocturnas, festivas) y salario bruto con pluses.
-  // De momento se usa el primer perfil de trabajo configurado.
-  const job   = jobs[0]
-  const week  = useMemo(() => calcSummary(weekEntries,  job, holidays), [weekEntries,  job, holidays])
-  const month = useMemo(() => calcSummary(monthEntries, job, holidays), [monthEntries, job, holidays])
-
-  // Función unificada para exportar CSV
-  const exportCsv = async (slice, prefix) => {
+  const exportCsv = async (slice, prefix, date) => {
     const csv  = generateCsv(slice, jobs)
-    const name = `${prefix}-${format(
-      prefix === 'semana' ? weekStart : monthStart,
-      prefix === 'semana' ? 'yyyyMMdd' : 'yyyyMM'
-    )}.csv`
+    const name = `${prefix}-${format(date, prefix === 'semana' ? 'yyyyMMdd' : 'yyyyMM')}.csv`
     const file = new File(Paths.document, name)
     file.create({ overwrite: true })
     await file.write(csv)
     await Sharing.shareAsync(file.uri)
   }
 
+  const weekTitle = `${format(weekStart, 'd MMM', { locale: es })} – ${format(addDays(weekStart, 6), 'd MMM', { locale: es })}`
+
   return (
-    <View style={styles.container}>
-      {/* Distribución Semanal */}
-      <View style={styles.chartContainer}>
-        <Text style={styles.chartTitle}>
-          {`${format(weekStart, 'd', { locale: es })}–${format(
-            addDays(weekStart, 6),
-            'd',
-            { locale: es }
-          )}`}
-        </Text>
-        <WeekDistribution
-          currentWeekStart={weekStart}
-          entries={entries}
-          onSwipeLeft={handleWeekLeft}
-          onSwipeRight={handleWeekRight}
-        />
+    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
+      {jobs.length > 1 && (
+        <View style={styles.chips}>
+          {[{ id: ALL, name: 'Todos' }, ...jobs].map(j => (
+            <Chip
+              key={j.id}
+              selected={jobFilter === j.id}
+              showSelectedOverlay
+              onPress={() => setJobFilter(j.id)}
+              accessibilityLabel={`Filtrar: ${j.name || `Perfil ${j.id}`}`}
+              style={styles.chip}
+            >
+              {j.name || `Perfil ${j.id}`}
+            </Chip>
+          ))}
+        </View>
+      )}
+
+      {/* Semana */}
+      <HoursBarChart
+        testID="week-chart"
+        title={weekTitle}
+        bars={weekBars(weekEntries, weekStart)}
+        onPrev={() => setWeekStart(w => addWeeks(w, -1))}
+        onNext={() => setWeekStart(w => addWeeks(w, 1))}
+      />
+      <View style={styles.card} testID="week-totals">
+        <Row label="Horas" value={hrs(week.total.hours.total)} />
+        <Row label="Bruto" value={eur(week.total.gross)} />
+        <Row label="Neto estimado" value={eur(week.total.net)} strong />
       </View>
 
-      {/* Resumen Mensual */}
-      <View style={styles.chartContainer}>
-        <Text style={styles.chartTitle}>
-          {format(monthStart, 'MMMM, yyyy', { locale: es })}
-        </Text>
-        <MonthSummary
-          currentMonthStart={monthStart}
-          entries={entries}
-          onSwipeLeft={handleMonthLeft}
-          onSwipeRight={handleMonthRight}
-        />
+      <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
+        onPress={() => exportCsv(weekEntries, 'semana', weekStart)}>
+        Exportar CSV de la semana
+      </Button>
+
+      <Divider style={styles.divider} />
+
+      {/* Mes */}
+      <HoursBarChart
+        testID="month-chart"
+        title={capitalize(format(monthStart, 'MMMM yyyy', { locale: es }))}
+        bars={monthBars(monthEntries, monthStart)}
+        onPrev={() => setMonthStart(d => addMonths(d, -1))}
+        onNext={() => setMonthStart(d => addMonths(d, 1))}
+      />
+
+      <View style={styles.card} testID="month-payroll">
+        <Text style={styles.cardTitle}>Nómina estimada</Text>
+        <Row label="Horas normales" value={hrs(m.hours.normal)} muted />
+        <Row label="Horas nocturnas" value={hrs(m.hours.night)} muted />
+        <Row label="Horas festivas" value={hrs(m.hours.holiday)} muted />
+        <Row label="Horas totales" value={hrs(m.hours.total)} />
+        <Divider style={styles.innerDivider} />
+        <Row label="Salario base" value={eur(m.pay.base)} />
+        <Row label="Plus nocturnidad" value={eur(m.pay.night)} />
+        <Row label="Plus festivos" value={eur(m.pay.holiday)} />
+        {m.extras > 0 && <Row label="Conceptos extra" value={eur(m.extras)} />}
+        <Row label="Bruto" value={eur(m.gross)} strong />
+        <Divider style={styles.innerDivider} />
+        <Row label="IRPF" value={eur(m.deductions.irpf)} negative />
+        <Row label="Seguridad Social" value={eur(m.deductions.ss)} negative />
+        {m.deductions.other > 0 && <Row label="Otras deducciones" value={eur(m.deductions.other)} negative />}
+        {m.nonTaxable > 0 && <Row label="Otros conceptos (no tributan)" value={eur(m.nonTaxable)} />}
+        <Divider style={styles.innerDivider} />
+        <Row label="Neto estimado" value={eur(m.net)} strong />
+
+        {jobFilter === ALL && month.byJob.length > 1 && (
+          <>
+            <Divider style={styles.innerDivider} />
+            {month.byJob.map(r => (
+              <Row key={r.job?.id || 'none'} muted
+                label={`${r.job?.name || 'Sin perfil'} · ${hrs(r.hours.total)}`}
+                value={`${eur(r.net)} neto`} />
+            ))}
+          </>
+        )}
+        {jobs.length === 0 && (
+          <Text style={styles.hint}>Crea un perfil en Configurar para calcular importes.</Text>
+        )}
       </View>
 
-      {/* Botones de Exportación */}
-      <View style={styles.buttonsContainer}>
-        <Button mode="contained" onPress={() => exportCsv(weekEntries, 'semana')}>
-          Exportar CSV Semana
-        </Button>
-        <Button mode="contained" onPress={() => exportCsv(monthEntries, 'mes')}>
-          Exportar CSV Mes
-        </Button>
-      </View>
-
-      {/* Totales de Horas y € */}
-      <View style={styles.footer}>
-        {[['Semana', week], ['Mes', month]].map(([label, sum]) => (
-          <View key={label} style={styles.footerBlock}>
-            <Text style={styles.footerLabel}>Horas {label.toLowerCase()}</Text>
-            <Text style={styles.footerValue}>{sum.hours.total.toFixed(2)}</Text>
-            <Text style={styles.footerSub}>€ {sum.pay.total.toFixed(2)}</Text>
-            <Text style={styles.footerDetail}>
-              Nocturnas {sum.hours.night.toFixed(2)} h · € {sum.pay.night.toFixed(2)}
-            </Text>
-            <Text style={styles.footerDetail}>
-              Festivas {sum.hours.holiday.toFixed(2)} h · € {sum.pay.holiday.toFixed(2)}
-            </Text>
-          </View>
-        ))}
-      </View>
-    </View>
+      <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
+        onPress={() => exportCsv(monthEntries, 'mes', monthStart)}>
+        Exportar CSV del mes
+      </Button>
+    </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex:            1,
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    paddingTop:       16
-  },
-  chartContainer: {
-    backgroundColor: '#F9FAFB',
-    borderRadius:    8,
-    marginVertical:  12,
-    padding:         16,
-    alignItems:      'center',
-    justifyContent:  'center'
-  },
-  chartTitle: {
-    fontSize:     14,
-    fontWeight:   '600',
-    marginBottom: 8
-  },
-  buttonsContainer: {
-    flexDirection:   'row',
-    justifyContent:  'space-around',
-    paddingVertical: 16
-  },
-  footer: {
-    flexDirection:   'row',
-    justifyContent:  'space-around',
-    paddingVertical: 12,
-    backgroundColor: '#F3F4F6',
-    borderRadius:    8,
-    marginVertical:  8
-  },
-  footerBlock: {
-    alignItems: 'center'
-  },
-  footerLabel: {
-    fontSize: 12,
-    color:    '#555'
-  },
-  footerValue: {
-    fontSize:   20,
-    fontWeight: '600'
-  },
-  footerSub: {
-    fontSize: 12,
-    color:    '#777'
-  },
-  footerDetail: {
-    fontSize:  11,
-    color:     '#777',
-    marginTop: 2
-  }
+  screen:       { flex: 1, backgroundColor: '#fff' },
+  container:    { padding: 16, paddingBottom: 32 },
+  chips:        { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
+  chip:         { marginRight: 8, marginBottom: 8 },
+  card:         { backgroundColor: '#F3F4F6', borderRadius: 8, padding: 12, marginBottom: 12 },
+  cardTitle:    { fontSize: 15, fontWeight: '600', marginBottom: 8 },
+  row:          { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
+  rowLabel:     { color: '#374151', flexShrink: 1, marginRight: 8 },
+  rowValue:     { color: '#111827', fontVariant: ['tabular-nums'] },
+  strong:       { fontWeight: '700', color: '#111827' },
+  negative:     { color: '#B91C1C' },
+  muted:        { color: '#6B7280', fontSize: 13 },
+  innerDivider: { marginVertical: 6 },
+  divider:      { marginVertical: 12 },
+  exportBtn:    { marginBottom: 8 },
+  hint:         { marginTop: 8, color: '#6B7280', fontSize: 13 }
 })

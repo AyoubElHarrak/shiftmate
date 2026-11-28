@@ -195,6 +195,7 @@ export default function CalendarScreen() {
                       selected={form?.jobId === job.id}
                       showSelectedOverlay
                       onPress={() => setForm(f => ({ ...f, jobId: job.id }))}
+                      accessibilityLabel={`Perfil: ${job.name || `Perfil ${job.id}`}`}
                       style={styles.chip}
                     >
                       {job.name || `Perfil ${job.id}`}
