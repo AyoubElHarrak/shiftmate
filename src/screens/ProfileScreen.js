@@ -31,6 +31,7 @@ import ScreenHeader from '../components/ScreenHeader'
 import ConvenioList, { statusLabel } from '../components/ConvenioList'
 import { findConvenio, jobFromConvenio } from '../data/convenios'
 import ExpenseCalculator from '../components/ExpenseCalculator'
+import SeveranceCalculator from '../components/SeveranceCalculator'
 import { addExpenseToConcepts, workDaysPerMonth } from '../utils/expenses'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
@@ -98,6 +99,7 @@ export default function ProfileScreen() {
   const [snack, setSnack] = useState('')
   const [pickConvenio, setPickConvenio] = useState(false)
   const [calculator, setCalculator] = useState(false)
+  const [severance, setSeverance] = useState(false)
   const currentJob = jobs.find(j => j.id === editingId)
 
   // Al borrar un perfil, sus turnos pasan a calcularse con el primero que quede.
@@ -543,6 +545,11 @@ export default function ProfileScreen() {
               {editingId ? t('Actualizar perfil') : t('Crear perfil')}
             </Button>
             {editingId && (
+              <Button mode="outlined" icon="briefcase-remove-outline" onPress={() => setSeverance(true)} style={styles.toolButton}>
+                {t('Finiquito e indemnización')}
+              </Button>
+            )}
+            {editingId && (
               <Button
                 mode="text"
                 onPress={() => setConfirmDelete(true)}
@@ -557,6 +564,7 @@ export default function ProfileScreen() {
         }}
       </Formik>
 
+      <SeveranceCalculator visible={severance} onDismiss={() => setSeverance(false)} job={currentJob} />
       <Portal>
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
           <Dialog.Title>{t('Eliminar perfil')}</Dialog.Title>
@@ -610,6 +618,7 @@ const useStyles = makeStyles(t => ({
   hint:            { fontFamily: font.regular, color: t.colors.muted, fontSize:13, marginBottom:8 },
   saveButton:      { marginTop:16, borderRadius:14 },
   deleteButton:    { marginTop:8 },
+  toolButton:      { marginTop:12, borderRadius:14 },
   convenioNote:    { backgroundColor: t.colors.surfaceVariant, borderRadius:12, padding:12, marginBottom:12 },
   convenioTitle:   { fontFamily: font.semibold, fontSize:14, color: t.colors.onSurface, marginBottom:4 },
   sourceButton:    { alignSelf:'flex-start', marginLeft:-8 },
