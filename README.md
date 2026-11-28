@@ -5,11 +5,12 @@
 ## 📋 Qué hace
 
 - **Fichar en tiempo real**: «Fichar entrada» y «Fichar salida», con contador en vivo. El fichaje en curso se conserva aunque cierres la app.
-- **Calendario de turnos**: varios turnos por día, cada uno con su perfil de trabajo. Añadir, editar y borrar, con aviso de solapes.
-- **Perfiles de trabajo**: salario base por hora, plus de nocturnidad y de festivos (€/h), IRPF y Seguridad Social (%), conceptos extra (€/mes), otras deducciones (%) y otros conceptos no tributables (€/mes).
+- **Calendario de turnos**: varios turnos por día, cada uno con su perfil de trabajo, descanso no retribuido y nota. Añadir, editar y borrar, con aviso de solapes. Los turnos que más repites aparecen como atajos, y un turno se puede copiar y pegar en otros días.
+- **Perfiles de trabajo**: salario base por hora, plus de nocturnidad y de festivos (€/h), IRPF y Seguridad Social (%), conceptos extra (€/mes), otras deducciones (%), otros conceptos no tributables (€/mes), y jornada semanal con plus de horas extra.
 - **Festivos**: nacionales y autonómicos descargados automáticamente, y locales añadidos a mano.
-- **Resumen**: gráficas semanal y mensual, filtro por perfil y nómina estimada del mes (bruto, deducciones y neto).
-- **Exportar CSV** de la semana o del mes, listo para Excel en español.
+- **Resumen**: gráficas semanal, mensual y anual, filtro por perfil, nómina estimada del mes (bruto, deducciones y neto), totales del año y objetivo mensual de horas o de neto.
+- **Exportar CSV** de la semana, del mes o del año, listo para Excel en español.
+- **Copia de seguridad**: exportar todos los datos a un archivo JSON e importarlos de nuevo (en Configurar).
 
 ## 🧮 Cómo se calcula
 
@@ -26,7 +27,7 @@ Es una **estimación**: una nómina real puede tener prorratas, topes de cotizac
 
 ## 🔒 Datos y privacidad
 
-Todo se guarda solo en el teléfono (AsyncStorage). La única conexión externa es a [date.nager.at](https://date.nager.at) para descargar los festivos de España por año; la comunidad autónoma elegida se aplica en el dispositivo y no se envía.
+Todo se guarda solo en el teléfono (AsyncStorage). La copia de seguridad es un archivo que eliges tú dónde guardar o compartir. La única conexión externa es a [date.nager.at](https://date.nager.at) para descargar los festivos de España por año; la comunidad autónoma elegida se aplica en el dispositivo y no se envía.
 
 ## 🚀 Tecnologías
 
@@ -37,7 +38,8 @@ Todo se guarda solo en el teléfono (AsyncStorage). La única conexión externa 
 - **AsyncStorage** (datos locales)
 - **Formik** y **Yup** (formularios)
 - **date-fns** (fechas)
-- **expo-file-system** y **expo-sharing** (CSV)
+- **expo-file-system** y **expo-sharing** (CSV y copia de seguridad)
+- **expo-document-picker** (importar la copia de seguridad)
 - **Jest** con **jest-expo** (tests)
 
 ## 🛠 Instalación y uso
@@ -62,7 +64,7 @@ Si cambias de versión de Expo, borra `node_modules`, vuelve a ejecutar `npm ins
 npm test
 ```
 
-Los tests cubren el cálculo de horas y nómina, los turnos, los festivos, el CSV y el guardado de datos. Se ejecutan con la zona horaria `Europe/Madrid` (ver `jest.global-setup.js`).
+Los tests cubren el cálculo de horas y nómina, los turnos, los festivos, el CSV, la copia de seguridad y el guardado de datos. Se ejecutan con la zona horaria `Europe/Madrid` (ver `jest.global-setup.js`).
 
 ## 📁 Estructura
 
@@ -70,7 +72,7 @@ Los tests cubren el cálculo de horas y nómina, los turnos, los festivos, el CS
 src/
   context/AppContext.js     datos de la app (turnos, perfiles, festivos, ajustes) y guardado
   screens/                  Calendario, Fichar, Resumen, Configurar, bienvenida
-  components/               gráfica de horas y ajustes de festivos
+  components/               gráfica de horas, ajustes de festivos y copia de seguridad
   utils/
     calculations.js         horas normales / nocturnas / festivas
     payroll.js              bruto, deducciones y neto por perfil
@@ -78,6 +80,7 @@ src/
     periods.js              agrupar por semana y mes
     holidays.js             festivos (API y selección por comunidad)
     export.js               CSV
+    backup.js               copia de seguridad (JSON)
 ```
 
 ## 📄 Licencia
