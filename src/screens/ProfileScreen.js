@@ -3,7 +3,7 @@
 // Pestaña «Perfil»: perfiles de trabajo con su sueldo, pluses y deducciones.
 
 import React, { useContext, useState } from 'react'
-import { View, ScrollView } from 'react-native'
+import { View, ScrollView, Linking } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   TextInput,
@@ -26,6 +26,8 @@ import { EXTRA_PAY_MONTHS } from '../utils/payroll'
 import { useT, fmt } from '../i18n'
 import { SegmentedButtons } from 'react-native-paper'
 import ScreenHeader from '../components/ScreenHeader'
+import ConvenioList, { statusLabel } from '../components/ConvenioList'
+import { findConvenio, jobFromConvenio } from '../data/convenios'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 // Normaliza decimales: acepta coma o punto, hasta 2 decimales
@@ -89,6 +91,7 @@ export default function ProfileScreen() {
   const [editingId, setEditingId] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [snack, setSnack] = useState('')
+  const [pickConvenio, setPickConvenio] = useState(false)
   const currentJob = jobs.find(j => j.id === editingId)
 
   // Al borrar un perfil, sus turnos pasan a calcularse con el primero que quede.
@@ -110,7 +113,29 @@ export default function ProfileScreen() {
     otherConcepts:           currentJob?.otherConcepts || [],
     extraPaysCount:          String(currentJob?.extraPaysCount ?? 0),
     extraPayAmount:          currentJob?.extraPayAmount ? currentJob.extraPayAmount.toString() : '',
-    extraPaysMode:           currentJob?.extraPaysMode === 'prorated' ? 'prorated' : 'months'
+    extraPaysMode:           currentJob?.extraPaysMode === 'prorated' ? 'prorated' : 'months',
+    convenioId:              currentJob?.convenioId || ''
+  }
+
+  // Valores del formulario (texto) a partir de un convenio
+  const formFromConvenio = (c, values) => {
+    const job = jobFromConvenio(c)
+    const str = n => (n ? String(n) : '')
+    return {
+      ...values,
+      name: values.name || t(c.sector),
+      hourlyRate: str(job.hourlyRate),
+      extraNightRate: str(job.extraNightRate),
+      extraHolidayRate: str(job.extraHolidayRate),
+      contractHours: str(job.contractHours),
+      weeklyHoursLimit: str(job.weeklyHoursLimit),
+      overtimeRate: str(job.overtimeRate),
+      otherConcepts: job.otherConcepts.map(o => ({ ...o, description: t(o.description) })),
+      extraPaysCount: String(job.extraPaysCount),
+      extraPayAmount: str(job.extraPayAmount),
+      extraPaysMode: job.extraPaysMode,
+      convenioId: c.id
+    }
   }
 
   const handleDelete = () => {
@@ -180,7 +205,8 @@ export default function ProfileScreen() {
             otherConcepts:            values.otherConcepts,
             extraPaysCount:           parseInt(values.extraPaysCount, 10) || 0,
             extraPayAmount:           parseFloat(values.extraPayAmount || 0),
-            extraPaysMode:            values.extraPaysMode
+            extraPaysMode:            values.extraPaysMode,
+            ...(values.convenioId ? { convenioId: values.convenioId } : {})
           }
           if (editingId) updateJob(jobData)
           else addJob(jobData)
@@ -196,8 +222,11 @@ export default function ProfileScreen() {
           values,
           errors,
           touched,
-          setFieldValue
-        }) => (
+          setFieldValue,
+          setValues
+        }) => {
+          const convenio = findConvenio(values.convenioId)
+          return (
           <View style={[styles.card, styles.form]}>
             <Text style={styles.title}>{editingId ? t('Editar «{name}»', { name: currentJob?.name || '' }) : t('Nuevo perfil')}</Text>
 
@@ -210,6 +239,38 @@ export default function ProfileScreen() {
               onBlur={handleBlur('name')}
               style={styles.input}
             />
+
+            <Button mode="outlined" icon="file-document-outline" onPress={() => setPickConvenio(true)} style={styles.addButton}>
+              {t('Rellenar con un convenio')}
+            </Button>
+            {convenio && (
+              <View style={styles.convenioNote} testID="convenio-note">
+                <Text style={styles.convenioTitle}>{t(convenio.name)} · {statusLabel(t, convenio)}</Text>
+                {!!convenio.notes && <Text style={styles.hint}>{t(convenio.notes)}</Text>}
+                <Text style={styles.hint}>{t('Son cifras de partida: compruébalas con tu nómina o tu convenio y cámbialas si no coinciden.')}</Text>
+                <Button compact mode="text" icon="open-in-new" style={styles.sourceButton} onPress={() => Linking.openURL(convenio.sourceUrl)}>
+                  {convenio.status === 'plantilla' ? t('Buscar mi convenio') : t('Ver fuente')}
+                </Button>
+              </View>
+            )}
+
+            <Portal>
+              <Dialog visible={pickConvenio} onDismiss={() => setPickConvenio(false)} style={styles.dialog}>
+                <Dialog.Title>{t('Elige tu convenio')}</Dialog.Title>
+                <Dialog.ScrollArea style={styles.dialogScroll}>
+                  <ScrollView>
+                    <ConvenioList onSelect={c => {
+                      setValues(formFromConvenio(c, values))
+                      setPickConvenio(false)
+                      setSnack(t('Datos de «{name}» puestos: revisa y guarda', { name: t(c.name) }))
+                    }} />
+                  </ScrollView>
+                </Dialog.ScrollArea>
+                <Dialog.Actions>
+                  <Button onPress={() => setPickConvenio(false)}>{t('Cancelar')}</Button>
+                </Dialog.Actions>
+              </Dialog>
+            </Portal>
 
             {/* BLOQUE 1: REMUNERACIONES */}
             <Text style={styles.blockTitle}>{t('1. Remuneraciones')}</Text>
@@ -413,7 +474,8 @@ export default function ProfileScreen() {
               </Button>
             )}
           </View>
-        )}
+          )
+        }}
       </Formik>
 
       <Portal>
@@ -467,5 +529,10 @@ const useStyles = makeStyles(t => ({
   error:           { fontFamily: font.regular, color: t.colors.error, marginBottom:8, marginLeft:4 },
   hint:            { fontFamily: font.regular, color: t.colors.muted, fontSize:13, marginBottom:8 },
   saveButton:      { marginTop:16, borderRadius:14 },
-  deleteButton:    { marginTop:8 }
+  deleteButton:    { marginTop:8 },
+  convenioNote:    { backgroundColor: t.colors.surfaceVariant, borderRadius:12, padding:12, marginBottom:12 },
+  convenioTitle:   { fontFamily: font.semibold, fontSize:14, color: t.colors.onSurface, marginBottom:4 },
+  sourceButton:    { alignSelf:'flex-start', marginLeft:-8 },
+  dialog:          { maxHeight: '85%' },
+  dialogScroll:    { paddingHorizontal: 16, maxHeight: 480 }
 }))
