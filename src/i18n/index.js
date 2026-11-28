@@ -54,6 +54,19 @@ const sep = () => (current === 'en' ? '.' : ',')
 /** Número con 2 decimales (coma en español y catalán). */
 export const dec = (n, digits = 2) => (n || 0).toFixed(digits).replace('.', sep())
 export const eur = n => `${dec(n)} €`
+
+// ---- Ocultar importes ---------------------------------------------------
+// Con «ocultar importes» (botón del ojo en Calendario y Resumen) las
+// pantallas enseñan ••• en vez del dinero. Las exportaciones (CSV, PDF) no
+// cambian: son algo que la persona pide expresamente.
+export const HIDDEN = '•••'
+let moneyHidden = false
+export const setMoneyHidden = on => { moneyHidden = !!on }
+export const isMoneyHidden = () => moneyHidden
+/** Importe con € para pantalla, o «••• €» si están ocultos. */
+export const money = n => (moneyHidden ? `${HIDDEN} €` : eur(n))
+/** Número de un importe para pantalla (sin €), o ••• si están ocultos. */
+export const moneyNum = n => (moneyHidden ? HIDDEN : dec(n))
 export const hrs = n => `${dec(n)} h`
 
 export const dateLocale = () => DATE_LOCALES[current]

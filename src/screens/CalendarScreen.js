@@ -51,8 +51,9 @@ import {
 } from '../utils/absences'
 import { rosterConfig, generateRoster, addToPattern, clampWeeks, TYPE_KEYS, TYPE_COLORS, PRESETS, FREE } from '../utils/rosters'
 import ScreenHeader from '../components/ScreenHeader'
+import HideMoneyButton from '../components/HideMoneyButton'
 import { weekText, shareText } from '../utils/shareWeek'
-import { useT, getLanguage, dec, capitalize, dayLong, dayShort, monthYear } from '../i18n'
+import { useT, getLanguage, dec, moneyNum, capitalize, dayLong, dayShort, monthYear } from '../i18n'
 import ClockReminder from '../components/ClockReminder'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
@@ -371,8 +372,11 @@ export default function CalendarScreen() {
         <ScreenHeader
           title={t('Calendario')}
           subtitle={capitalize(dayLong(new Date()))}
-          right={<IconButton icon="share-variant" mode="contained-tonal" testID="share-week"
-            accessibilityLabel={t('Compartir los turnos de la semana')} onPress={shareWeek} />}
+          right={<View style={styles.headerActions}>
+            <HideMoneyButton />
+            <IconButton icon="share-variant" mode="contained-tonal" testID="share-week"
+              accessibilityLabel={t('Compartir los turnos de la semana')} onPress={shareWeek} />
+          </View>}
         />
 
         <ClockReminder onDone={setSnack} />
@@ -388,7 +392,7 @@ export default function CalendarScreen() {
               <Text style={styles.heroCaption}>{t('Turnos')}</Text>
             </View>
             <View style={[styles.heroStat, styles.heroStatWide]}>
-              <Text style={styles.heroValue}>{num(monthTotals.net)}<Text style={styles.heroUnit}> €</Text></Text>
+              <Text style={styles.heroValue}>{moneyNum(monthTotals.net)}<Text style={styles.heroUnit}> €</Text></Text>
               <Text style={styles.heroCaption}>{t('Neto estimado')}</Text>
             </View>
           </View>
@@ -397,7 +401,7 @@ export default function CalendarScreen() {
               <MaterialCommunityIcons name="calendar-clock" size={16} color={theme.dark ? theme.colors.onPrimaryContainer : '#E0E7FF'} />
               <Text style={styles.heroForecastText}>
                 {t(monthTotals.planned === 1 ? 'Previsión: {net} € · {hours} h con 1 turno planificado' : 'Previsión: {net} € · {hours} h con {n} turnos planificados',
-                  { net: num(monthTotals.forecastNet), hours: num(monthTotals.forecastHours), n: monthTotals.planned })}
+                  { net: moneyNum(monthTotals.forecastNet), hours: num(monthTotals.forecastHours), n: monthTotals.planned })}
               </Text>
             </View>
           )}
@@ -950,5 +954,6 @@ const useStyles = makeStyles(t => ({
   chips:        { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
   chip:         { marginRight: 8, marginBottom: 8 },
   timeBtn:      { marginBottom: 8 },
-  note:         { marginTop: 4 }
+  note:         { marginTop: 4 },
+  headerActions: { flexDirection: 'row', alignItems: 'center' }
 }))

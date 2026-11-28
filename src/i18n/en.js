@@ -421,4 +421,6 @@ export default {
   "Compartir los turnos de la semana": "Share this week’s shifts",
   "Busca tu sector o profesión": "Search your sector or job",
   "No hay ningún convenio con «{q}». Elige «Salario mínimo» o configúralo después en Perfil.": "No agreement matches “{q}”. Choose “Minimum wage” or set it up later in Profile.",
+  "Mostrar importes": "Show amounts",
+  "Ocultar importes": "Hide amounts",
 }
