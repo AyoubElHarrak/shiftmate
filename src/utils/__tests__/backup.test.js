@@ -57,3 +57,8 @@ test('una copia antigua sin ausencias sigue funcionando', () => {
   const r = parseBackup(buildBackup(state))
   expect(r.data.absences).toEqual({})
 })
+
+test('la copia incluye las nóminas reales', () => {
+  const r = parseBackup(buildBackup({ ...state, payslips: { '2025-03': { h: { net: 900, gross: 1100 } } } }))
+  expect(r.data.payslips).toEqual({ '2025-03': { h: { net: 900, gross: 1100 } } })
+})

@@ -2,16 +2,17 @@
 //
 // Copia de seguridad en JSON de todos los datos de la app: turnos,
 // perfiles, ajustes (comunidad, festivos locales, objetivo, vacaciones…) y
-// ausencias marcadas en el calendario. Los
+// ausencias marcadas en el calendario y nóminas reales apuntadas. Los
 // festivos descargados no se incluyen: se vuelven a descargar.
 
 import { migrateEntries } from '../context/AppContext'
 import { sanitizeAbsences } from './absences'
+import { sanitizePayslips } from './payslips'
 
 export const BACKUP_APP = 'shiftmate'
 export const BACKUP_VERSION = 1
 
-export function buildBackup({ entries = [], jobs = [], settings = {}, absences = {} }, now = new Date()) {
+export function buildBackup({ entries = [], jobs = [], settings = {}, absences = {}, payslips = {} }, now = new Date()) {
   return JSON.stringify({
     app: BACKUP_APP,
     version: BACKUP_VERSION,
@@ -19,7 +20,8 @@ export function buildBackup({ entries = [], jobs = [], settings = {}, absences =
     entries,
     jobs,
     settings,
-    absences
+    absences,
+    payslips
   }, null, 2)
 }
 
@@ -59,5 +61,6 @@ export function parseBackup(text) {
     ...(isObj(s.vacation) ? { vacation: s.vacation } : {})
   }
   const absences = sanitizeAbsences(raw.absences)
-  return { ok: true, data: { entries, jobs, settings, absences, exportedAt: raw.exportedAt || null } }
+  const payslips = sanitizePayslips(raw.payslips)
+  return { ok: true, data: { entries, jobs, settings, absences, payslips, exportedAt: raw.exportedAt || null } }
 }

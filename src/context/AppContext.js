@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { fetchHolidays, selectHolidays } from '../utils/holidays'
 import { openShift, closeShift } from '../utils/shifts'
 import { markDays, clearDays, sanitizeAbsences } from '../utils/absences'
+import { sanitizePayslips, setPayslip } from '../utils/payslips'
 
 export const AppContext = createContext()
 
@@ -20,6 +21,7 @@ const OLD_HOLIDAYS_KEY = 'holidaysByYear' // caché antigua (solo fechas naciona
 const SETTINGS_KEY = 'settings'        // { region, customHolidays: [{ date, name }] }
 const ACTIVE_KEY   = 'activeShift'    // fichaje en curso { start, jobId } o null
 const ABSENCES_KEY = 'absences'       // { 'yyyy-MM-dd': 'vacation' | 'sick' | 'off' }
+const PAYSLIPS_KEY = 'payslips'       // { 'yyyy-MM': { [jobId]: { net, gross? } } }
 const COUNTRY      = 'ES'
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -37,6 +39,7 @@ export function AppProvider({ children }) {
   const [activeShift, setActiveShift]       = useState(null)
   const [settings, setSettings]             = useState({ region: null, customHolidays: [] })
   const [absences, setAbsences]             = useState({})
+  const [payslips, setPayslips]             = useState({})
   const [loaded, setLoaded]                 = useState(false)
   const fetchingYears = useRef(new Set())
 
@@ -44,13 +47,14 @@ export function AppProvider({ children }) {
   useEffect(() => {
     ;(async () => {
       try {
-        const [e, j, h, a, st, ab] = await Promise.all([
+        const [e, j, h, a, st, ab, ps] = await Promise.all([
           AsyncStorage.getItem(ENTRIES_KEY),
           AsyncStorage.getItem(JOBS_KEY),
           AsyncStorage.getItem(HOLIDAYS_KEY),
           AsyncStorage.getItem(ACTIVE_KEY),
           AsyncStorage.getItem(SETTINGS_KEY),
-          AsyncStorage.getItem(ABSENCES_KEY)
+          AsyncStorage.getItem(ABSENCES_KEY),
+          AsyncStorage.getItem(PAYSLIPS_KEY)
         ])
         AsyncStorage.removeItem(OLD_HOLIDAYS_KEY)
         if (e) setEntries(migrateEntries(JSON.parse(e)))
@@ -59,6 +63,7 @@ export function AppProvider({ children }) {
         if (a) setActiveShift(JSON.parse(a))
         if (st) setSettings(prev => ({ ...prev, ...JSON.parse(st) }))
         if (ab) setAbsences(sanitizeAbsences(JSON.parse(ab)))
+        if (ps) setPayslips(sanitizePayslips(JSON.parse(ps)))
       } catch (err) {
         console.error('Error loading data', err)
       } finally {
@@ -88,6 +93,10 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(ABSENCES_KEY, JSON.stringify(absences))
   }, [absences, loaded])
+
+  useEffect(() => {
+    if (loaded) AsyncStorage.setItem(PAYSLIPS_KEY, JSON.stringify(payslips))
+  }, [payslips, loaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -130,6 +139,8 @@ export function AppProvider({ children }) {
   const setVacationConfig = vacation => setSettings(s => ({ ...s, vacation }))
   const markAbsence  = (days, type) => setAbsences(prev => markDays(prev, days, type))
   const clearAbsence = days => setAbsences(prev => clearDays(prev, days))
+  // Nómina real de un mes ('yyyy-MM') y perfil; null la borra
+  const savePayslip  = (month, jobId, payslip) => setPayslips(prev => setPayslip(prev, month, jobId, payslip))
   const removeCustomHoliday = date => setSettings(s => ({
     ...s, customHolidays: s.customHolidays.filter(x => x.date !== date)
   }))
@@ -154,10 +165,11 @@ export function AppProvider({ children }) {
   }
 
   // Restaurar una copia de seguridad (sustituye turnos, perfiles y ajustes)
-  const restoreBackup = ({ entries: e, jobs: j, settings: st, absences: ab }) => {
+  const restoreBackup = ({ entries: e, jobs: j, settings: st, absences: ab, payslips: ps }) => {
     setEntries(e)
     setJobs(j)
     setAbsences(ab || {})
+    setPayslips(ps || {})
     setSettings(prev => ({ ...prev, region: null, customHolidays: [], monthlyGoal: null, vacation: undefined, ...st }))
   }
 
@@ -182,6 +194,8 @@ export function AppProvider({ children }) {
       markAbsence,
       clearAbsence,
       setVacationConfig,
+      payslips,
+      savePayslip,
       activeShift,
       clockIn,
       clockOut,

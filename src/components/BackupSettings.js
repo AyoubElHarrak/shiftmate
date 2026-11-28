@@ -18,12 +18,12 @@ import { buildBackup, parseBackup } from '../utils/backup'
 export default function BackupSettings() {
   const styles = useStyles()
   const theme  = useTheme()
-  const { entries, jobs, settings, absences, restoreBackup } = useContext(AppContext)
+  const { entries, jobs, settings, absences, payslips, restoreBackup } = useContext(AppContext)
   const [pending, setPending] = useState(null) // copia leída, pendiente de confirmar
   const [snack, setSnack] = useState('')
 
   const exportBackup = async () => {
-    const json = buildBackup({ entries, jobs, settings, absences })
+    const json = buildBackup({ entries, jobs, settings, absences, payslips })
     const name = `shiftmate-copia-${format(new Date(), 'yyyyMMdd-HHmm')}.json`
     try {
       if (Platform.OS === 'web') {

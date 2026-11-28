@@ -1,10 +1,11 @@
 // src/screens/SummaryScreen.js
 //
 // Resumen semanal y mensual: horas, gráfica y nómina estimada (bruto,
-// deducciones y neto) por perfil de trabajo o de todos juntos.
+// deducciones y neto) por perfil de trabajo o de todos juntos, y comparación
+// con la nómina que se cobró de verdad.
 
 import React, { useContext, useState, useMemo } from 'react'
-import { View, ScrollView, Platform } from 'react-native'
+import { View, ScrollView, Platform, StyleSheet } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, Button, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput, useTheme } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -24,7 +25,8 @@ import { saveFileWeb } from '../utils/webFile'
 import HoursBarChart from '../components/HoursBarChart'
 import { AppContext } from '../context/AppContext'
 import { generateCsv, generateYearCsv } from '../utils/export'
-import { calcPayroll, calcYear, goalProgress } from '../utils/payroll'
+import { calcPayroll, calcYear, goalProgress, NO_JOB } from '../utils/payroll'
+import { monthComparison, yearComparison } from '../utils/payslips'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
 import ScreenHeader from '../components/ScreenHeader'
@@ -51,7 +53,10 @@ export default function SummaryScreen() {
   const insets = useSafeAreaInsets()
   const theme  = useTheme()
   const styles = useStyles()
-  const { entries = [], jobs = [], holidays = [], settings = {}, setMonthlyGoal } = useContext(AppContext)
+  const {
+    entries = [], jobs = [], holidays = [], settings = {}, setMonthlyGoal,
+    payslips = {}, savePayslip
+  } = useContext(AppContext)
 
   const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()))
@@ -59,6 +64,7 @@ export default function SummaryScreen() {
   const [snack, setSnack]           = useState('')
   const [year, setYear]             = useState(() => new Date().getFullYear())
   const [goalForm, setGoalForm]     = useState(null) // { type, value } mientras se edita
+  const [slipForm, setSlipForm]     = useState(null) // { id, name, net, gross, exists } nómina real
 
   // Turnos del perfil elegido (los turnos sin perfil cuentan como el primero)
   const filtered = useMemo(
@@ -79,6 +85,42 @@ export default function SummaryScreen() {
   const fmtGoal = (type, n) => (type === 'net' ? eur(n) : hrs(n))
   const yearData = useMemo(() => calcYear(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
   const y = yearData.total
+
+  // Nómina real del mes frente a la estimada
+  const monthKey = format(monthStart, 'yyyy-MM')
+  const onlyJob  = jobFilter === ALL ? null : jobFilter
+  const slipRows = useMemo(() => {
+    const rows = monthComparison(month.byJob, jobs, payslips[monthKey], onlyJob)
+    if (rows.length) return rows
+    // Mes sin turnos: dejamos apuntar la nómina igualmente
+    const job = onlyJob ? jobs.find(j => j.id === onlyJob) : jobs[0]
+    return [{ id: job?.id || NO_JOB, job: job || null, estimated: { gross: 0, net: 0 }, real: null, comparison: null }]
+  }, [month, jobs, payslips, monthKey, onlyJob])
+  const showJobNames = jobs.length > 1 && jobFilter === ALL
+  const yearSlips = useMemo(
+    () => yearComparison(entries, jobs, holidays, year, payslips, onlyJob),
+    [entries, jobs, holidays, year, payslips, onlyJob]
+  )
+  const openSlip = r => setSlipForm({
+    id: r.id,
+    name: r.job?.name || '',
+    net: r.real ? String(r.real.net).replace('.', ',') : '',
+    gross: r.real?.gross != null ? String(r.real.gross).replace('.', ',') : '',
+    exists: !!r.real
+  })
+  const parseAmount = t => {
+    const n = parseFloat(String(t || '').replace(',', '.'))
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null
+  }
+  const saveSlip = () => {
+    const net = parseAmount(slipForm.net)
+    if (net === null) return
+    const gross = parseAmount(slipForm.gross)
+    savePayslip(monthKey, slipForm.id, gross === null ? { net } : { net, gross })
+    setSlipForm(null)
+    setSnack('Nómina guardada')
+  }
+  const statusColor = st => (st === 'match' ? theme.colors.success : st === 'less' ? theme.colors.error : theme.colors.primary)
 
   const exportCsv = async (slice, prefix, date) => {
     const csv  = prefix === 'año'
@@ -234,6 +276,48 @@ export default function SummaryScreen() {
         )}
       </View>
 
+      <View style={styles.card} testID="month-payslip">
+        <Text style={styles.cardTitle}>Nómina real</Text>
+        <Text style={styles.hintTop}>Apunta lo que te pagaron este mes para compararlo con la estimación.</Text>
+        {slipRows.map((r, i) => {
+          const c = r.comparison
+          return (
+            <View key={r.id} style={i > 0 && styles.slipSeparator}>
+              {showJobNames && <Text style={styles.slipJob}>{r.job?.name || 'Sin perfil'}</Text>}
+              <Row label="Neto estimado" value={eur(r.estimated.net)} muted />
+              {r.real && <Row label="Neto cobrado" value={eur(r.real.net)} strong />}
+              {r.real?.gross != null && <Row label="Bruto estimado / cobrado" value={`${eur(r.estimated.gross)} / ${eur(r.real.gross)}`} muted />}
+              {c && (
+                <View style={styles.slipStatus}>
+                  <MaterialCommunityIcons size={18} color={statusColor(c.status)}
+                    name={c.status === 'match' ? 'check-circle-outline' : 'alert-circle-outline'} />
+                  <Text style={[styles.slipStatusText, { color: statusColor(c.status) }]} testID="payslip-status">
+                    {c.status === 'match'
+                      ? 'Coincide con lo estimado'
+                      : `Has cobrado ${eur(Math.abs(c.net.diff))} ${c.status === 'less' ? 'menos' : 'más'} de lo estimado`}
+                  </Text>
+                </View>
+              )}
+              {c?.cause && (
+                <Text style={styles.hint}>
+                  {c.cause === 'deductions'
+                    ? 'El bruto coincide: la diferencia está en las deducciones. Revisa el IRPF y la Seguridad Social en Configurar.'
+                    : 'El bruto no coincide: revisa las horas, los pluses y los conceptos extra del perfil.'}
+                </Text>
+              )}
+              {c && c.status !== 'match' && !c.cause && (
+                <Text style={styles.hint}>Apunta también el bruto de la nómina para saber de dónde viene la diferencia.</Text>
+              )}
+              <Button compact mode="text" icon={r.real ? 'pencil-outline' : 'plus'} style={styles.goalBtn}
+                accessibilityLabel={r.real ? 'Editar nómina real' : 'Apuntar lo cobrado'}
+                onPress={() => openSlip(r)}>
+                {r.real ? 'Editar' : 'Apuntar lo cobrado'}
+              </Button>
+            </View>
+          )
+        })}
+      </View>
+
       <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
         onPress={() => exportCsv(monthEntries, 'mes', monthStart)}>
         Exportar CSV del mes
@@ -260,6 +344,15 @@ export default function SummaryScreen() {
         {y.deductions.other > 0 && <Row label="Otras deducciones" value={eur(y.deductions.other)} negative />}
         {y.nonTaxable > 0 && <Row label="Otros conceptos (no tributan)" value={eur(y.nonTaxable)} />}
         <Row label="Neto estimado" value={eur(y.net)} strong />
+        {yearSlips.months > 0 && (
+          <>
+            <Divider style={styles.innerDivider} />
+            <Row label={`Cobrado según nóminas (${yearSlips.months} ${yearSlips.months === 1 ? 'mes' : 'meses'})`} value={eur(yearSlips.real)} />
+            <Row label="Estimado en esos meses" value={eur(yearSlips.estimated)} muted />
+            <Row label="Diferencia" strong
+              value={`${yearSlips.diff > 0 ? '+' : yearSlips.diff < 0 ? '−' : ''}${eur(Math.abs(yearSlips.diff))}`} />
+          </>
+        )}
       </View>
 
       <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
@@ -298,6 +391,40 @@ export default function SummaryScreen() {
           }}>Guardar</Button>
         </Dialog.Actions>
       </Dialog>
+      <Dialog visible={!!slipForm} onDismiss={() => setSlipForm(null)}>
+        <Dialog.Title>Nómina de {capitalize(format(monthStart, 'MMMM', { locale: es }))}</Dialog.Title>
+        <Dialog.Content>
+          {!!slipForm?.name && showJobNames && <Text style={styles.slipJob}>{slipForm.name}</Text>}
+          <TextInput
+            mode="outlined"
+            label="Neto cobrado (€)"
+            accessibilityLabel="Neto cobrado"
+            keyboardType="decimal-pad"
+            value={slipForm?.net || ''}
+            onChangeText={t => setSlipForm(f => ({ ...f, net: t.replace(/[^0-9.,]/g, '') }))}
+            style={styles.slipInput}
+          />
+          <TextInput
+            mode="outlined"
+            label="Bruto de la nómina (€, opcional)"
+            accessibilityLabel="Bruto de la nómina"
+            keyboardType="decimal-pad"
+            value={slipForm?.gross || ''}
+            onChangeText={t => setSlipForm(f => ({ ...f, gross: t.replace(/[^0-9.,]/g, '') }))}
+          />
+          <Text style={styles.hint}>El neto es lo que te ingresaron; el bruto aparece en la nómina como «Total devengado».</Text>
+        </Dialog.Content>
+        <Dialog.Actions>
+          {slipForm?.exists && (
+            <Button textColor={theme.colors.error} onPress={() => {
+              savePayslip(monthKey, slipForm.id, null)
+              setSlipForm(null)
+            }}>Quitar</Button>
+          )}
+          <Button onPress={() => setSlipForm(null)}>Cancelar</Button>
+          <Button disabled={parseAmount(slipForm?.net) === null} onPress={saveSlip}>Guardar</Button>
+        </Dialog.Actions>
+      </Dialog>
     </Portal>
     <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={3000}>{snack}</Snackbar>
     </View>
@@ -327,6 +454,12 @@ const useStyles = makeStyles(t => ({
   muted:        { color: t.colors.muted, fontSize: 13 },
   innerDivider: { marginVertical: 8 },
   exportBtn:    { marginBottom: 12, borderRadius: 14 },
+  hintTop:      { fontFamily: font.regular, color: t.colors.muted, fontSize: 13, marginBottom: 6 },
+  slipSeparator:{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.outlineVariant, marginTop: 6, paddingTop: 8 },
+  slipJob:      { fontFamily: font.semibold, color: t.colors.onSurface, marginBottom: 4 },
+  slipStatus:   { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+  slipStatusText: { fontFamily: font.semibold, marginLeft: 6, flexShrink: 1 },
+  slipInput:    { marginBottom: 8 },
   hint:         { fontFamily: font.regular, marginTop: 8, color: t.colors.muted, fontSize: 13 },
   progress:     { height: 8, borderRadius: 4, marginTop: 10, overflow: 'hidden' },
   progressBar:  { height: 8, backgroundColor: t.colors.track },
