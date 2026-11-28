@@ -130,3 +130,35 @@ export function calcPayroll(entries, jobs = [], holidays = [], options = {}) {
   }
   return { byJob, total }
 }
+
+const MONTH_LABELS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+
+/**
+ * Resumen de un año: nómina de cada mes (con sus importes mensuales fijos) y
+ * la suma del año. Cada turno cuenta en el mes en que empieza.
+ * @returns {{ months: Array<{ label, hours, net }>, total: payroll }}
+ */
+export function calcYear(entries, jobs = [], holidays = [], year) {
+  const list = Array.isArray(entries) ? entries : []
+  const perMonth = MONTH_LABELS.map((label, m) => {
+    const from = new Date(year, m, 1)
+    const to   = new Date(year, m + 1, 1)
+    const inMonth = list.filter(e => {
+      if (!e?.start) return false
+      const d = parseISO(e.start)
+      return d >= from && d < to
+    })
+    return { label, ...calcPayroll(inMonth, jobs, holidays, { includeMonthly: true }).total }
+  })
+  const add = path => round2(perMonth.reduce((s, r) => s + path(r), 0))
+  return {
+    months: perMonth.map(r => ({ label: r.label, hours: r.hours.total, net: r.net })),
+    total: {
+      hours:      { total: add(r => r.hours.total), night: add(r => r.hours.night), holiday: add(r => r.hours.holiday), overtime: add(r => r.hours.overtime || 0) },
+      gross:      add(r => r.gross),
+      deductions: { irpf: add(r => r.deductions.irpf), ss: add(r => r.deductions.ss), other: add(r => r.deductions.other), total: add(r => r.deductions.total) },
+      nonTaxable: add(r => r.nonTaxable),
+      net:        add(r => r.net)
+    }
+  }
+}

@@ -110,3 +110,20 @@ describe('horas extra semanales', () => {
     expect(overtimeHours(withBreaks, 40)).toBe(2)
   })
 })
+
+test('calcYear: meses con sus importes fijos y total del año', () => {
+  const { calcYear } = require('../payroll')
+  const entries = [
+    shift('2025-01-10', 8, 16, 'h'),
+    shift('2025-03-03', 8, 16, 'h'),
+    shift('2025-03-04', 8, 12, 'b'),
+    shift('2024-12-31', 8, 16, 'h') // otro año
+  ]
+  const y = calcYear(entries, [hospital, bar], [], 2025)
+  expect(y.months.map(m => m.label).join('')).toBe('EFMAMJJASOND')
+  expect(y.months.map(m => m.hours)).toEqual([8, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  // Hospital: 80 € + 100 extra por mes con turnos (enero y marzo); Bar 38 €
+  expect(y.total.gross).toBe(180 + 180 + 38)
+  expect(y.total.hours.total).toBe(20)
+  expect(y.total.net).toBe(y.months.reduce((s, m) => s + m.net, 0))
+})

@@ -21,7 +21,7 @@ import * as Sharing from 'expo-sharing'
 import HoursBarChart from '../components/HoursBarChart'
 import { AppContext } from '../context/AppContext'
 import { generateCsv } from '../utils/export'
-import { calcPayroll } from '../utils/payroll'
+import { calcPayroll, calcYear } from '../utils/payroll'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
 
@@ -48,6 +48,7 @@ export default function SummaryScreen() {
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()))
   const [jobFilter, setJobFilter]   = useState(ALL)
   const [snack, setSnack]           = useState('')
+  const [year, setYear]             = useState(() => new Date().getFullYear())
 
   // Turnos del perfil elegido (los turnos sin perfil cuentan como el primero)
   const filtered = useMemo(
@@ -64,6 +65,8 @@ export default function SummaryScreen() {
     [monthEntries, jobs, holidays]
   )
   const m = month.total
+  const yearData = useMemo(() => calcYear(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
+  const y = yearData.total
 
   const exportCsv = async (slice, prefix, date) => {
     const csv  = generateCsv(slice, jobs, holidays, { includeMonthly: prefix === 'mes' })
@@ -180,6 +183,28 @@ export default function SummaryScreen() {
         onPress={() => exportCsv(monthEntries, 'mes', monthStart)}>
         Exportar CSV del mes
       </Button>
+
+      <Divider style={styles.divider} />
+
+      {/* Año */}
+      <HoursBarChart
+        testID="year-chart"
+        title={`Año ${year}`}
+        bars={yearData.months}
+        onPrev={() => setYear(v => v - 1)}
+        onNext={() => setYear(v => v + 1)}
+      />
+      <View style={styles.card} testID="year-totals">
+        <Row label="Horas" value={hrs(y.hours.total)} />
+        <Row label="Nocturnas / festivas" value={`${hrs(y.hours.night)} / ${hrs(y.hours.holiday)}`} muted />
+        {y.hours.overtime > 0 && <Row label="Horas extra" value={hrs(y.hours.overtime)} muted />}
+        <Row label="Bruto" value={eur(y.gross)} />
+        <Row label="IRPF retenido" value={eur(y.deductions.irpf)} negative />
+        <Row label="Seguridad Social" value={eur(y.deductions.ss)} negative />
+        {y.deductions.other > 0 && <Row label="Otras deducciones" value={eur(y.deductions.other)} negative />}
+        {y.nonTaxable > 0 && <Row label="Otros conceptos (no tributan)" value={eur(y.nonTaxable)} />}
+        <Row label="Neto estimado" value={eur(y.net)} strong />
+      </View>
     </ScrollView>
     <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={3000}>{snack}</Snackbar>
     </View>
