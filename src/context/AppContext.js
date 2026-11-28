@@ -10,7 +10,7 @@ import { fetchHolidays, selectHolidays } from '../utils/holidays'
 import { openShift, closeShift } from '../utils/shifts'
 import { markDays, clearDays, sanitizeAbsences } from '../utils/absences'
 import { sanitizePayslips, setPayslip } from '../utils/payslips'
-import { setLanguage } from '../i18n'
+import { setLanguage, setMoneyHidden } from '../i18n'
 import { sanitizePlanned, withoutOverlapping, addPlannedShifts, confirmPlanned as confirmPlannedList } from '../utils/planned'
 
 export const AppContext = createContext()
@@ -149,6 +149,7 @@ export function AppProvider({ children }) {
   const setRosterConfig = roster => setSettings(s => ({ ...s, roster }))
   const setLanguagePref = language => setSettings(s => ({ ...s, language }))
   const setReminderConfig = reminder => setSettings(s => ({ ...s, reminder }))
+  const toggleHideMoney = () => setSettings(s => ({ ...s, hideMoney: !s.hideMoney }))
   // Avisos para fichar descartados (solo mientras la app está abierta)
   const [dismissedReminders, setDismissed] = useState([])
   const dismissReminder = id => setDismissed(prev => [...prev, id])
@@ -220,6 +221,7 @@ export function AppProvider({ children }) {
 
   // El idioma se fija antes de pintar las pantallas
   setLanguage(settings.language)
+  setMoneyHidden(settings.hideMoney)
 
   return (
     <AppContext.Provider value={{
@@ -241,6 +243,8 @@ export function AppProvider({ children }) {
       setReminderConfig,
       setLanguagePref,
       language: settings.language,
+      hideMoney: !!settings.hideMoney,
+      toggleHideMoney,
       dismissedReminders,
       dismissReminder,
       payslips,

@@ -421,4 +421,6 @@ export default {
   "Compartir los turnos de la semana": "Compartir els torns de la setmana",
   "Busca tu sector o profesión": "Cerca el teu sector o professió",
   "No hay ningún convenio con «{q}». Elige «Salario mínimo» o configúralo después en Perfil.": "Cap conveni coincideix amb «{q}». Tria «Salari mínim» o configura-ho després a Perfil.",
+  "Mostrar importes": "Mostrar imports",
+  "Ocultar importes": "Amagar imports",
 }

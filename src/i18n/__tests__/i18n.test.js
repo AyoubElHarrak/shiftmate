@@ -49,3 +49,15 @@ test('no falta ninguna traducción', () => {
   const missing = [...keys].filter(k => !en[k] || !ca[k])
   expect(missing).toEqual([])
 })
+
+test('ocultar importes: money y moneyNum enseñan ••• y eur no cambia', () => {
+  const { money, moneyNum, setMoneyHidden } = require('..')
+  setLanguage('es')
+  setMoneyHidden(true)
+  expect(money(1234.5)).toBe('••• €')
+  expect(moneyNum(1234.5)).toBe('•••')
+  expect(eur(1234.5)).toBe('1234,50 €')
+  setMoneyHidden(false)
+  expect(money(1234.5)).toBe('1234,50 €')
+  expect(moneyNum(2)).toBe('2,00')
+})

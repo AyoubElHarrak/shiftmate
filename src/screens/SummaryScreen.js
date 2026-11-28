@@ -35,7 +35,8 @@ import { hoursBank } from '../utils/hoursBank'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
 import ScreenHeader from '../components/ScreenHeader'
-import { t, useT, eur, hrs, dec, fmt, monthYear } from '../i18n'
+import HideMoneyButton from '../components/HideMoneyButton'
+import { t, useT, money as eur, hrs, dec, fmt, monthYear, isMoneyHidden } from '../i18n'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 const ALL = 'todos'
@@ -180,7 +181,7 @@ export default function SummaryScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={styles.container}>
-      <ScreenHeader title={t('Resumen')} subtitle={t('Horas y nómina estimada')} />
+      <ScreenHeader title={t('Resumen')} subtitle={t('Horas y nómina estimada')} right={<HideMoneyButton />} />
       {jobs.length > 1 && (
         <View style={styles.chips}>
           {[{ id: ALL, name: t('Todos') }, ...jobs].map(j => (
@@ -408,7 +409,7 @@ export default function SummaryScreen() {
         title={t('Neto por mes · {year}', { year })}
         bars={yearData.months}
         valueKey="net"
-        format={n => (n >= 1000 ? `${dec(n / 1000, 1)}k` : String(Math.round(n)))}
+        format={n => isMoneyHidden() ? '' : (n >= 1000 ? `${dec(n / 1000, 1)}k` : String(Math.round(n)))}
         onPrev={() => setYear(v => v - 1)}
         onNext={() => setYear(v => v + 1)}
         color={barColor}
