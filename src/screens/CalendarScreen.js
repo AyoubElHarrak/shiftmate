@@ -21,7 +21,6 @@ import {
   TouchableRipple,
   useTheme
 } from 'react-native-paper'
-import { TimePickerModal } from 'react-native-paper-dates'
 import { useRoute, useNavigation } from '@react-navigation/native'
 import { Calendar, LocaleConfig } from 'react-native-calendars'
 import { format, parseISO, startOfMonth, addMonths } from 'date-fns'
@@ -40,6 +39,7 @@ import {
 import { entriesBetween } from '../utils/periods'
 import { calcPayroll } from '../utils/payroll'
 import ScreenHeader from '../components/ScreenHeader'
+import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 // Configuración locale español
@@ -420,16 +420,11 @@ export default function CalendarScreen() {
         </Dialog>
       </Portal>
 
-      <TimePickerModal
+      <TimePickerSheet
         visible={!!picker}
-        locale="es"
-        use24HourClock
-        defaultInputType="keyboard"
         label={picker === 'from' ? 'Hora de entrada' : 'Hora de salida'}
-        cancelLabel="Cancelar"
-        confirmLabel="Aceptar"
-        hours={form?.[picker]?.hours ?? new Date().getHours()}
-        minutes={form?.[picker]?.minutes ?? 0}
+        hours={form?.[picker]?.hours ?? (picker === 'to' && form?.from ? (form.from.hours + 8) % 24 : new Date().getHours())}
+        minutes={form?.[picker]?.minutes ?? (picker === 'to' && form?.from ? form.from.minutes : 0)}
         onDismiss={() => setPicker(null)}
         onConfirm={time => {
           setForm(f => ({ ...f, [picker]: time }))
