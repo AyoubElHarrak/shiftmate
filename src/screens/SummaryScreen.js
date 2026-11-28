@@ -50,7 +50,7 @@ export { eur, hrs }
 function Row({ label, value, strong, negative, muted }) {
   const styles = useStyles()
   return (
-    <View style={styles.row}>
+    <View style={styles.row} accessible accessibilityLabel={`${t(label)}: ${negative && !/^0[.,]00/.test(value) ? '−' : ''}${value}`}>
       <Text style={[styles.rowLabel, strong && styles.strong, muted && styles.muted]}>{t(label)}</Text>
       <Text style={[styles.rowValue, strong && styles.strong, negative && styles.negative, muted && styles.muted]}>
         {negative && !/^0[.,]00/.test(value) ? '−' : ''}{value}
@@ -222,7 +222,7 @@ export default function SummaryScreen() {
       )}
 
       {/* Semana */}
-      <Text style={styles.section}>{t('Semana')}</Text>
+      <Text style={styles.section} accessibilityRole="header">{t('Semana')}</Text>
       <HoursBarChart
         testID="week-chart"
         title={weekTitle}
@@ -233,15 +233,15 @@ export default function SummaryScreen() {
       />
       <View style={styles.card} testID="week-totals">
         <View style={styles.kpis}>
-          <View style={styles.kpi}>
+          <View style={styles.kpi} accessible accessibilityLabel={`${t('Horas')}: ${hrs(week.total.hours.total)}`}>
             <Text style={styles.kpiValue}>{hrs(week.total.hours.total)}</Text>
             <Text style={styles.kpiLabel}>{t('Horas')}</Text>
           </View>
-          <View style={styles.kpi}>
+          <View style={styles.kpi} accessible accessibilityLabel={`${t('Bruto')}: ${eur(week.total.gross)}`}>
             <Text style={styles.kpiValue}>{eur(week.total.gross)}</Text>
             <Text style={styles.kpiLabel}>{t('Bruto')}</Text>
           </View>
-          <View style={styles.kpi}>
+          <View style={styles.kpi} accessible accessibilityLabel={`${t('Neto estimado')}: ${eur(week.total.net)}`}>
             <Text style={[styles.kpiValue, styles.kpiAccent]}>{eur(week.total.net)}</Text>
             <Text style={styles.kpiLabel}>{t('Neto estimado')}</Text>
           </View>
@@ -256,7 +256,7 @@ export default function SummaryScreen() {
 
 
       {/* Mes */}
-      <Text style={styles.section}>{t('Mes')}</Text>
+      <Text style={styles.section} accessibilityRole="header">{t('Mes')}</Text>
       <HoursBarChart
         testID="month-chart"
         title={monthYear(monthStart)}
@@ -291,7 +291,7 @@ export default function SummaryScreen() {
 
       {forecast.plannedCount > 0 && (
         <View style={styles.card} testID="month-forecast-card">
-          <Text style={styles.cardTitle}>{t('Previsión del mes')}</Text>
+          <Text style={styles.cardTitle} accessibilityRole="header">{t('Previsión del mes')}</Text>
           <Text style={styles.bigNet}>{eur(forecast.forecast.net)}</Text>
           <Text style={styles.bigNetLabel}>{t('Neto si trabajas lo planificado')}</Text>
           <Divider style={styles.innerDivider} />
@@ -304,7 +304,7 @@ export default function SummaryScreen() {
       )}
 
       <View style={styles.card} testID="month-payroll">
-        <Text style={styles.cardTitle}>{t('Nómina estimada')}</Text>
+        <Text style={styles.cardTitle} accessibilityRole="header">{t('Nómina estimada')}</Text>
         <Text style={styles.bigNet}>{eur(m.net)}</Text>
         <Text style={styles.bigNetLabel}>{t('Neto estimado del mes')}</Text>
         <Divider style={styles.innerDivider} />
@@ -359,7 +359,7 @@ export default function SummaryScreen() {
 
       {bank.length > 0 && (
         <View style={styles.card} testID="hours-bank">
-          <Text style={styles.cardTitle}>{t('Jornada y bolsa de horas')}</Text>
+          <Text style={styles.cardTitle} accessibilityRole="header">{t('Jornada y bolsa de horas')}</Text>
           {bank.map((b, i) => (
             <View key={b.job.id} style={i > 0 && styles.slipSeparator}>
               {bank.length > 1 && <Text style={styles.slipJob}>{b.job.name} · {t('{n}/semana', { n: hrs(b.job.contractHours) })}</Text>}
@@ -375,7 +375,7 @@ export default function SummaryScreen() {
       )}
 
       <View style={styles.card} testID="month-payslip">
-        <Text style={styles.cardTitle}>{t('Nómina real')}</Text>
+        <Text style={styles.cardTitle} accessibilityRole="header">{t('Nómina real')}</Text>
         <Text style={styles.hintTop}>{t('Apunta lo que te pagaron este mes para compararlo con la estimación.')}</Text>
         {slipRows.map((r, i) => {
           const c = r.comparison
@@ -445,7 +445,7 @@ export default function SummaryScreen() {
 
 
       {/* Año */}
-      <Text style={styles.section}>{t('Año')}</Text>
+      <Text style={styles.section} accessibilityRole="header">{t('Año')}</Text>
       <HoursBarChart
         testID="year-chart"
         title={t('Horas por mes · {year}', { year })}

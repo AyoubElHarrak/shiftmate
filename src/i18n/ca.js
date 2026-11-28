@@ -621,5 +621,13 @@ export default {
   "{n} turnos": "{n} torns",
   "Abrir en Calendario": "Obrir al Calendari",
   "Compartir .ics": "Compartir .ics",
-  "3 meses": "3 mesos"
+  "3 meses": "3 mesos",
+  "Accesibilidad": "Accessibilitat",
+  "Tamaño del texto": "Mida del text",
+  "Texto normal": "Text normal",
+  "Texto grande": "Text gran",
+  "Texto muy grande": "Text molt gran",
+  "Alto contraste": "Contrast alt",
+  "La app también funciona con VoiceOver y con el tamaño de texto que elijas en los ajustes del iPhone.": "L'app també funciona amb VoiceOver i amb la mida de text que triïs als ajustos de l'iPhone.",
+  "Idioma, accesibilidad, festivos, IRPF, avisos y copias": "Idioma, accessibilitat, festius, IRPF, avisos i còpies"
 }

@@ -59,7 +59,7 @@ export default function BackupSettings() {
 
   return (
     <View style={styles.section} testID="backup-settings">
-      <Text style={styles.title}>{t('Copia de seguridad')}</Text>
+      <Text style={styles.title} accessibilityRole="header">{t('Copia de seguridad')}</Text>
       <Text style={styles.hint}>
         {t('Tus datos solo están en este teléfono. Exporta una copia de vez en cuando y guárdala (iCloud, Drive, correo…) para no perderlos si cambias de móvil.')}
       </Text>

@@ -24,7 +24,7 @@ export default function PayCompositionChart({ title, composition, labels, money,
 
   return (
     <View style={styles.card} testID={testID}>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title} accessibilityRole="header">{title}</Text>
       {composition.plusShare > 0 && (
         <Text style={styles.headline}>
           <Text style={styles.headlineValue}>{pct(composition.plusShare)}</Text> {labels.plusShare}

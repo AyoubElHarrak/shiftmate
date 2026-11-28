@@ -397,17 +397,17 @@ export default function CalendarScreen() {
 
         <ClockReminder onDone={setSnack} />
         <View style={styles.hero} testID="month-hero">
-          <Text style={styles.heroLabel}>{monthYear(visibleMonth)}</Text>
+          <Text style={styles.heroLabel} accessibilityRole="header">{monthYear(visibleMonth)}</Text>
           <View style={styles.heroRow}>
-            <View style={[styles.heroStat, styles.heroStatHours]}>
+            <View style={[styles.heroStat, styles.heroStatHours]} accessible accessibilityLabel={`${t('Horas')}: ${num(monthTotals.hours)} h`}>
               <Text style={styles.heroValue}>{num(monthTotals.hours)}<Text style={styles.heroUnit}> h</Text></Text>
               <Text style={styles.heroCaption}>{t('Horas')}</Text>
             </View>
-            <View style={styles.heroStat}>
+            <View style={styles.heroStat} accessible accessibilityLabel={`${t('Turnos')}: ${monthTotals.shifts}`}>
               <Text style={styles.heroValue}>{monthTotals.shifts}</Text>
               <Text style={styles.heroCaption}>{t('Turnos')}</Text>
             </View>
-            <View style={[styles.heroStat, styles.heroStatWide]}>
+            <View style={[styles.heroStat, styles.heroStatWide]} accessible accessibilityLabel={`${t('Neto estimado')}: ${moneyNum(monthTotals.net)} €`}>
               <Text style={styles.heroValue}>{moneyNum(monthTotals.net)}<Text style={styles.heroUnit}> €</Text></Text>
               <Text style={styles.heroCaption}>{t('Neto estimado')}</Text>
             </View>

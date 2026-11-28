@@ -621,5 +621,13 @@ export default {
   "{n} turnos": "{n} shifts",
   "Abrir en Calendario": "Open in Calendar",
   "Compartir .ics": "Share .ics",
-  "3 meses": "3 months"
+  "3 meses": "3 months",
+  "Accesibilidad": "Accessibility",
+  "Tamaño del texto": "Text size",
+  "Texto normal": "Normal text",
+  "Texto grande": "Large text",
+  "Texto muy grande": "Extra large text",
+  "Alto contraste": "High contrast",
+  "La app también funciona con VoiceOver y con el tamaño de texto que elijas en los ajustes del iPhone.": "The app also works with VoiceOver and with the text size you choose in your iPhone settings.",
+  "Idioma, accesibilidad, festivos, IRPF, avisos y copias": "Language, accessibility, holidays, income tax, reminders and backups"
 }

@@ -15,6 +15,7 @@ import { makeStyles } from '../theme'
 import { useT } from '../i18n'
 import LanguageSettings from '../components/LanguageSettings'
 import TaxSettings from '../components/TaxSettings'
+import AccessibilitySettings from '../components/AccessibilitySettings'
 import WorkLimitsSettings from '../components/WorkLimitsSettings'
 
 export default function SettingsScreen() {
@@ -24,8 +25,9 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <ScreenHeader title={t('Configurar')} subtitle={t('Idioma, festivos, vacaciones, IRPF, avisos y copias')} />
+        <ScreenHeader title={t('Configurar')} subtitle={t('Idioma, accesibilidad, festivos, IRPF, avisos y copias')} />
         <LanguageSettings />
+        <AccessibilitySettings />
         <HolidaySettings />
         <VacationSettings />
         <TaxSettings />

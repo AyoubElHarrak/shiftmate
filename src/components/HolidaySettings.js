@@ -40,7 +40,7 @@ export default function HolidaySettings() {
 
   return (
     <View style={styles.section} testID="holiday-settings">
-      <Text style={styles.title}>{t('Festivos')}</Text>
+      <Text style={styles.title} accessibilityRole="header">{t('Festivos')}</Text>
       <Text style={styles.hint}>
         {t('Las horas en festivo cobran el plus de festivos. Los nacionales y autonómicos se descargan solos; los locales de tu municipio añádelos a mano.')}
       </Text>
