@@ -22,6 +22,8 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
+  // La comprobación de versión nueva (index.html) pide siempre la red.
+  if (req.cache === 'no-store') return
 
   if (req.mode === 'navigate') {
     event.respondWith(
