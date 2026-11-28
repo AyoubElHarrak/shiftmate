@@ -2,6 +2,7 @@
 
 import React, { useContext, useState } from 'react'
 import { View, StyleSheet, ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   TextInput,
   Button,
@@ -68,6 +69,7 @@ const JobSchema = Yup.object().shape({
 })
 
 export default function SalaryConfigScreen() {
+  const insets = useSafeAreaInsets()
   const { jobs = [], entries = [], addJob, updateJob, deleteJob } = useContext(AppContext)
   const [editingId, setEditingId] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -101,7 +103,7 @@ export default function SalaryConfigScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Perfiles de trabajo</Text>
 

@@ -5,6 +5,7 @@
 
 import React, { useContext, useState, useMemo } from 'react'
 import { View, StyleSheet, ScrollView, Platform } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, Button, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput } from 'react-native-paper'
 import {
   startOfMonth,
@@ -42,6 +43,7 @@ function Row({ label, value, strong, negative, muted }) {
 }
 
 export default function SummaryScreen() {
+  const insets = useSafeAreaInsets()
   const { entries = [], jobs = [], holidays = [], settings = {}, setMonthlyGoal } = useContext(AppContext)
 
   const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
@@ -97,7 +99,7 @@ export default function SummaryScreen() {
   const weekTitle = `${format(weekStart, 'd MMM', { locale: es })} – ${format(addDays(weekStart, 6), 'd MMM', { locale: es })}`
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={styles.container}>
       {jobs.length > 1 && (
         <View style={styles.chips}>

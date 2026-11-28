@@ -5,6 +5,7 @@
 
 import React, { useContext, useState } from 'react'
 import { View, StyleSheet } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, Text } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -29,6 +30,7 @@ const SLIDES = [
 ]
 
 export default function OnboardingScreen({ navigation }) {
+  const insets = useSafeAreaInsets()
   const { jobs } = useContext(AppContext)
   const [index, setIndex] = useState(0)
   const slide = SLIDES[index]
@@ -40,7 +42,7 @@ export default function OnboardingScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.top}>
         {!last && <Button onPress={finish}>Saltar</Button>}
       </View>
@@ -62,7 +64,7 @@ export default function OnboardingScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container:     { flex: 1, padding: 24, backgroundColor: '#fff' },
-  top:           { height: 48, alignItems: 'flex-end', justifyContent: 'center', marginTop: 24 },
+  top:           { height: 48, alignItems: 'flex-end', justifyContent: 'center' },
   body:          { flex: 1, alignItems: 'center', justifyContent: 'center' },
   title:         { fontSize: 24, fontWeight: '600', textAlign: 'center', marginTop: 24, marginBottom: 12 },
   text:          { fontSize: 16, textAlign: 'center', color: '#4B5563', lineHeight: 22, maxWidth: 360 },

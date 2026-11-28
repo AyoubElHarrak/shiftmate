@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useContext, useMemo } from 'react'
 import { View, StyleSheet, ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Text,
   Button,
@@ -54,6 +55,7 @@ const hmFromIso = iso => {
 }
 
 export default function CalendarScreen() {
+  const insets = useSafeAreaInsets()
   const { entries, jobs, holidayList, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
   const route      = useRoute()
   const navigation = useNavigation()
@@ -176,7 +178,7 @@ export default function CalendarScreen() {
   const totalDay = dayShifts.reduce((sum, s) => sum + shiftHours(s), 0)
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.container}>
         <Calendar
           testID="calendar"

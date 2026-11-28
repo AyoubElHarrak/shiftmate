@@ -5,6 +5,7 @@ import 'react-native-gesture-handler'
 
 import React from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Provider as PaperProvider } from 'react-native-paper'
 import { AppProvider } from './src/context/AppContext'
 import AppNavigator from './src/navigation/AppNavigator'
@@ -16,11 +17,13 @@ registerTranslation('es', es)
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AppProvider>
-        <PaperProvider>
-          <AppNavigator />
-        </PaperProvider>
-      </AppProvider>
+      <SafeAreaProvider>
+        <AppProvider>
+          <PaperProvider>
+            <AppNavigator />
+          </PaperProvider>
+        </AppProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   )
 }
