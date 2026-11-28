@@ -493,8 +493,8 @@ export default function CalendarScreen() {
         )}
 
         {jobs.length === 0 && (
-          <Button mode="text" onPress={() => navigation.navigate('Configurar')}>
-            Aún no tienes perfiles de trabajo: crea uno en Configurar
+          <Button mode="text" onPress={() => navigation.navigate('Perfil')}>
+            Aún no tienes perfiles de trabajo: crea uno en Perfil
           </Button>
         )}
       </ScrollView>

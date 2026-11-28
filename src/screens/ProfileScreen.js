@@ -1,4 +1,6 @@
-// src/screens/SalaryConfigScreen.js
+// src/screens/ProfileScreen.js
+//
+// Pestaña «Perfil»: perfiles de trabajo con su sueldo, pluses y deducciones.
 
 import React, { useContext, useState } from 'react'
 import { View, ScrollView } from 'react-native'
@@ -19,8 +21,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { Formik, FieldArray } from 'formik'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
-import HolidaySettings from '../components/HolidaySettings'
-import BackupSettings from '../components/BackupSettings'
 import { jobForShift } from '../utils/shifts'
 import ScreenHeader from '../components/ScreenHeader'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
@@ -72,7 +72,7 @@ const JobSchema = Yup.object().shape({
   ).notRequired(),
 })
 
-export default function SalaryConfigScreen() {
+export default function ProfileScreen() {
   const insets = useSafeAreaInsets()
   const theme  = useTheme()
   const styles = useStyles()
@@ -111,7 +111,7 @@ export default function SalaryConfigScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={styles.container}>
-      <ScreenHeader title="Configurar" subtitle="Perfiles, sueldo, festivos y copias" />
+      <ScreenHeader title="Perfil" subtitle="Tus trabajos, sueldo y pluses" />
       <View style={styles.card}>
       <Text style={styles.title}>Perfiles de trabajo</Text>
 
@@ -365,8 +365,6 @@ export default function SalaryConfigScreen() {
         )}
       </Formik>
 
-      <HolidaySettings />
-      <BackupSettings />
       <Portal>
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
           <Dialog.Title>Eliminar perfil</Dialog.Title>

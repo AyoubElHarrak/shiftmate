@@ -308,7 +308,7 @@ export default function SummaryScreen() {
           </>
         )}
         {jobs.length === 0 && (
-          <Text style={styles.hint}>Crea un perfil en Configurar para calcular importes.</Text>
+          <Text style={styles.hint}>Crea un perfil en la pestaña Perfil para calcular importes.</Text>
         )}
       </View>
 
@@ -337,7 +337,7 @@ export default function SummaryScreen() {
               {c?.cause && (
                 <Text style={styles.hint}>
                   {c.cause === 'deductions'
-                    ? 'El bruto coincide: la diferencia está en las deducciones. Revisa el IRPF y la Seguridad Social en Configurar.'
+                    ? 'El bruto coincide: la diferencia está en las deducciones. Revisa el IRPF y la Seguridad Social en Perfil.'
                     : 'El bruto no coincide: revisa las horas, los pluses y los conceptos extra del perfil.'}
                 </Text>
               )}

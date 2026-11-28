@@ -1,7 +1,7 @@
 // src/screens/OnboardingScreen.js
 //
 // Tres pantallas de bienvenida. Al terminar (o al saltarlas) se guarda
-// 'hasOnboarded' y se va a la app; si aún no hay perfiles, a Configurar.
+// 'hasOnboarded' y se va a la app; si aún no hay perfiles, a Perfil.
 
 import React, { useContext, useState } from 'react'
 import { View } from 'react-native'
@@ -41,7 +41,7 @@ export default function OnboardingScreen({ navigation }) {
 
   const finish = async () => {
     await AsyncStorage.setItem('hasOnboarded', 'true')
-    navigation.replace('Main', jobs.length === 0 ? { screen: 'Configurar' } : undefined)
+    navigation.replace('Main', jobs.length === 0 ? { screen: 'Perfil' } : undefined)
   }
 
   return (
