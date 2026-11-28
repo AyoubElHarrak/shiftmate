@@ -17,6 +17,7 @@ import { Formik, FieldArray } from 'formik'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
 import HolidaySettings from '../components/HolidaySettings'
+import BackupSettings from '../components/BackupSettings'
 import { jobForShift } from '../utils/shifts'
 
 // Normaliza decimales: acepta coma o punto, hasta 2 decimales
@@ -345,6 +346,7 @@ export default function SalaryConfigScreen() {
       </Formik>
 
       <HolidaySettings />
+      <BackupSettings />
       <Portal>
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
           <Dialog.Title>Eliminar perfil</Dialog.Title>
