@@ -23,11 +23,13 @@ import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
 import { jobForShift } from '../utils/shifts'
 import { EXTRA_PAY_MONTHS } from '../utils/payroll'
-import { useT, fmt } from '../i18n'
+import { useT, fmt, eur } from '../i18n'
 import { SegmentedButtons } from 'react-native-paper'
 import ScreenHeader from '../components/ScreenHeader'
 import ConvenioList, { statusLabel } from '../components/ConvenioList'
 import { findConvenio, jobFromConvenio } from '../data/convenios'
+import ExpenseCalculator from '../components/ExpenseCalculator'
+import { addExpenseToConcepts, workDaysPerMonth } from '../utils/expenses'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 // Normaliza decimales: acepta coma o punto, hasta 2 decimales
@@ -92,6 +94,7 @@ export default function ProfileScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [snack, setSnack] = useState('')
   const [pickConvenio, setPickConvenio] = useState(false)
+  const [calculator, setCalculator] = useState(false)
   const currentJob = jobs.find(j => j.id === editingId)
 
   // Al borrar un perfil, sus turnos pasan a calcularse con el primero que quede.
@@ -442,17 +445,41 @@ export default function ProfileScreen() {
                       <IconButton icon="delete" size={20} onPress={() => remove(i)} />
                     </View>
                   ))}
-                  <Button
-                    mode="outlined"
-                    onPress={() => push({ description:'', amount:'' })}
-                    icon="plus"
-                    style={styles.addButton}
-                  >
-                    {t('Añadir concepto')}
-                  </Button>
+                  <View style={styles.buttonRow}>
+                    <Button
+                      mode="outlined"
+                      onPress={() => push({ description:'', amount:'' })}
+                      icon="plus"
+                      style={styles.addButton}
+                    >
+                      {t('Añadir concepto')}
+                    </Button>
+                    <Button
+                      mode="contained-tonal"
+                      compact
+                      onPress={() => setCalculator(true)}
+                      icon="calculator-variant-outline"
+                      style={styles.addButton}
+                    >
+                      {t('Calculadora')}
+                    </Button>
+                  </View>
                 </>
               )}
             </FieldArray>
+
+            <ExpenseCalculator
+              visible={calculator}
+              defaultDays={workDaysPerMonth(entries, jobs, editingId)}
+              onDismiss={() => setCalculator(false)}
+              onAdd={(result, description, taxableDescription) => {
+                setValues(addExpenseToConcepts(values, result, description, taxableDescription))
+                setCalculator(false)
+                setSnack(result.taxable > 0
+                  ? t('Añadido: {exempt} a Otros conceptos y {taxable} a Conceptos extra. Revisa y guarda.', { exempt: eur(result.exempt), taxable: eur(result.taxable) })
+                  : t('Añadido {amount} a Otros conceptos. Revisa y guarda.', { amount: eur(result.exempt) }))
+              }}
+            />
 
             <Button
               mode="contained"
@@ -523,6 +550,7 @@ const useStyles = makeStyles(t => ({
   flex:            { flex:1, marginRight:8 },
   wide:            { width:80, marginRight:8 },
   addButton:       { alignSelf:'flex-start', marginBottom:12, borderRadius:12 },
+  buttonRow:       { flexDirection:'row', flexWrap:'wrap', columnGap:8 },
 
   error:           { fontFamily: font.regular, color: t.colors.error, marginBottom:8, marginLeft:4 },
   hint:            { fontFamily: font.regular, color: t.colors.muted, fontSize:13, marginBottom:8 },
