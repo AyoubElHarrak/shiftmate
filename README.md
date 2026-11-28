@@ -23,13 +23,14 @@
 - **Copia de seguridad**: exportar todos los datos a un archivo JSON e importarlos de nuevo (en Configurar).
 - **Idiomas**: español, inglés y catalán (en Configurar; por defecto, el del teléfono).
 - **Simulador de nómina**: en Resumen, «Simular: ¿y si…?» suma turnos de más (de día o de noche, en festivo) o una subida de sueldo y enseña el neto del mes al momento.
-- **IRPF calculado**: con tus datos (situación familiar, hijos, ascendientes, discapacidad, contrato, hipoteca anterior a 2013) en Configurar, el perfil puede calcular el % de retención con el método de Hacienda. Al apuntar el % de tu nómina real, avisa si te retienen de menos o de más.
+- **IRPF calculado**: con tus datos (situación familiar, hijos, ascendientes, discapacidad, contrato, hipoteca anterior a 2013) en Configurar, el perfil puede calcular el % de retención con el método de Hacienda (cifras de 2026 comprobadas con el algoritmo oficial de la AEAT del 10 de septiembre). Al apuntar el % de tu nómina real, avisa si te retienen de menos o de más.
 - **Finiquito e indemnización**: en Perfil, según la fecha de alta y el motivo (baja voluntaria, fin de contrato, despido objetivo, improcedente o disciplinario).
 - **Control de jornada**: avisos de más de 9 h al día, menos de 12 h de descanso entre jornadas, más de 6 días seguidos, más de 40 h semanales de media y más de 80 horas extra al año (Estatuto de los Trabajadores; límites ajustables en Configurar).
 - **Cambios de turno**: apunta «hice el turno de Ana» o «Ana hizo el mío» y la app lleva quién debe turnos a quién.
 - **Estadísticas**: neto y bruto por hora, media semanal, mejor mes, día que más trabajas y comparación con el año anterior.
 - **Exportar al calendario**: archivo .ics con tus turnos (y los planificados) para el calendario del iPhone, Google u Outlook.
 - **Accesibilidad**: tamaño de texto (A, A+, A++), alto contraste y etiquetas para VoiceOver.
+- **¿Qué cosas puedo hacer?**: en Configurar (o con el botón ? de Resumen), 10 guías paso a paso que te llevan a cada pantalla con una barra que dice qué pulsar. La principal es «Calcula tu propia nómina» (perfil → convenio → datos del IRPF → festivos → turnos → nómina estimada → nómina real). Para añadir una, ver `src/data/guides.js`.
 
 ## 🧮 Cómo se calcula
 
