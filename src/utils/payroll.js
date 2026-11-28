@@ -27,7 +27,7 @@ const num    = v => {
 const sumAmounts = list =>
   (Array.isArray(list) ? list : []).reduce((s, c) => s + num(c?.amount), 0)
 
-const NO_JOB = '__sin_perfil__'
+export const NO_JOB = '__sin_perfil__'
 
 /**
  * Horas extra: en cada semana (lunes–domingo) las horas pagadas que superan
