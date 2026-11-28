@@ -51,6 +51,7 @@ import {
 } from '../utils/absences'
 import { rosterConfig, generateRoster, addToPattern, clampWeeks, TYPE_KEYS, TYPE_COLORS, PRESETS, FREE } from '../utils/rosters'
 import ScreenHeader from '../components/ScreenHeader'
+import { weekText, shareText } from '../utils/shareWeek'
 import { useT, getLanguage, dec, capitalize, dayLong, dayShort, monthYear } from '../i18n'
 import ClockReminder from '../components/ClockReminder'
 import TimePickerSheet from '../components/TimePickerSheet'
@@ -352,6 +353,16 @@ export default function CalendarScreen() {
     setSnack(t('Turno eliminado'))
   }
 
+  // Compartir los horarios de la semana del día elegido (sin importes)
+  const shareWeek = async () => {
+    try {
+      const r = await shareText(weekText(selectedDay, { entries, planned, jobs, absences }))
+      if (r === 'copied') setSnack(t('Turnos de la semana copiados: pégalos donde quieras'))
+    } catch {
+      setSnack(t('No se pudo compartir'))
+    }
+  }
+
   const totalDay = [...dayShifts, ...dayPlanned].reduce((sum, s) => sum + shiftHours(s), 0)
 
   return (
@@ -360,6 +371,8 @@ export default function CalendarScreen() {
         <ScreenHeader
           title={t('Calendario')}
           subtitle={capitalize(dayLong(new Date()))}
+          right={<IconButton icon="share-variant" mode="contained-tonal" testID="share-week"
+            accessibilityLabel={t('Compartir los turnos de la semana')} onPress={shareWeek} />}
         />
 
         <ClockReminder onDone={setSnack} />

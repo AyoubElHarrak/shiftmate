@@ -414,4 +414,9 @@ export default {
   "El sueldo y los pluses cambian según la provincia o la empresa: cópialos de tu nómina o búscalo en REGCON.": "El sou i els plusos canvien segons la província o l'empresa: copia'ls de la teva nòmina o cerca el conveni a REGCON.",
   "Ver fuente": "Veure la font",
   "Buscar mi convenio": "Cercar el meu conveni",
+  "Mis turnos del {from} al {to}": "Els meus torns del {from} al {to}",
+  "Enviado con ShiftMate": "Enviat amb ShiftMate",
+  "Turnos de la semana copiados: pégalos donde quieras": "Torns de la setmana copiats: enganxa-ls on vulguis",
+  "No se pudo compartir": "No s’ha pogut compartir",
+  "Compartir los turnos de la semana": "Compartir els torns de la setmana",
 }

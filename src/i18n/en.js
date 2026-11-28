@@ -414,4 +414,9 @@ export default {
   "El sueldo y los pluses cambian según la provincia o la empresa: cópialos de tu nómina o búscalo en REGCON.": "Pay and bonuses vary by province or company: copy them from your payslip or look up your agreement in REGCON.",
   "Ver fuente": "View source",
   "Buscar mi convenio": "Find my agreement",
+  "Mis turnos del {from} al {to}": "My shifts from {from} to {to}",
+  "Enviado con ShiftMate": "Sent with ShiftMate",
+  "Turnos de la semana copiados: pégalos donde quieras": "Week shifts copied: paste them wherever you like",
+  "No se pudo compartir": "Could not share",
+  "Compartir los turnos de la semana": "Share this week’s shifts",
 }
