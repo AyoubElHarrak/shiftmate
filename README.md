@@ -1,29 +1,83 @@
 # ShiftMate
 
-**Aplicación móvil en Expo/React Native para trabajadores con horarios irregulares.**
+**Aplicación móvil (Expo / React Native) para trabajadores con horarios irregulares.**
 
-## 📋 Descripción
+## 📋 Qué hace
 
-ShiftMate te permite:  
-- Registrar horas de entrada y salida de forma manual.  
-- Configurar salario base por hora y pluses (nocturnidad, festivos…).  
-- Añadir conceptos extra de remuneración (€) y deducciones (%) personalizadas.  
-- Visualizar resúmenes semanales y mensuales con gráficas interactivas.  
-- Exportar tus registros a CSV para nómina o contabilidad.
+- **Fichar en tiempo real**: «Fichar entrada» y «Fichar salida», con contador en vivo. El fichaje en curso se conserva aunque cierres la app.
+- **Calendario de turnos**: varios turnos por día, cada uno con su perfil de trabajo. Añadir, editar y borrar, con aviso de solapes.
+- **Perfiles de trabajo**: salario base por hora, plus de nocturnidad y de festivos (€/h), IRPF y Seguridad Social (%), conceptos extra (€/mes), otras deducciones (%) y otros conceptos no tributables (€/mes).
+- **Festivos**: nacionales y autonómicos descargados automáticamente, y locales añadidos a mano.
+- **Resumen**: gráficas semanal y mensual, filtro por perfil y nómina estimada del mes (bruto, deducciones y neto).
+- **Exportar CSV** de la semana o del mes, listo para Excel en español.
+
+## 🧮 Cómo se calcula
+
+- **Horas nocturnas**: de 22:00 a 06:00. **Horas festivas**: las que caen en un día festivo. Una hora puede ser nocturna y festiva a la vez y cobra ambos pluses.
+- Un turno que termina antes de empezar (p. ej. 22:00–06:00) acaba al día siguiente, y cuenta en el día en que empieza.
+- **Bruto** = horas × salario base + horas nocturnas × plus nocturnidad + horas festivas × plus festivos + conceptos extra.
+- **Neto** = bruto − (IRPF + SS + otras deducciones) % del bruto + otros conceptos.
+- Los importes mensuales fijos (conceptos extra y otros conceptos) solo se suman en el resumen del mes y a los perfiles con algún turno ese mes.
+- Los turnos sin perfil usan el primer perfil.
+
+Es una **estimación**: una nómina real puede tener prorratas, topes de cotización y otros conceptos.
+
+## 🔒 Datos y privacidad
+
+Todo se guarda solo en el teléfono (AsyncStorage). La única conexión externa es a [date.nager.at](https://date.nager.at) para descargar los festivos de España por año; la comunidad autónoma elegida se aplica en el dispositivo y no se envía.
 
 ## 🚀 Tecnologías
 
-- **React Native** / **Expo**  
-- **React Navigation** (stack + bottom tabs)  
-- **AsyncStorage** (persistencia local)  
-- **Formik** & **Yup** (formularios y validaciones)  
-- **date-fns** (gestión de fechas)  
-- **react-native-paper** (componentes UI)  
-- **expo-file-system** & **expo-sharing** (exportación CSV)
+- **Expo SDK 58** / **React Native**
+- **React Navigation** (stack + pestañas)
+- **react-native-paper** y **react-native-paper-dates** (interfaz, selectores de fecha y hora)
+- **react-native-calendars** (calendario)
+- **AsyncStorage** (datos locales)
+- **Formik** y **Yup** (formularios)
+- **date-fns** (fechas)
+- **expo-file-system** y **expo-sharing** (CSV)
+- **Jest** con **jest-expo** (tests)
 
-## 🛠 Instalación
+## 🛠 Instalación y uso
 
-1. Clona el repositorio:
+1. Clona el repositorio e instala las dependencias:
    ```bash
-   git clone https://github.com/ayoub/shiftmate.git
+   git clone https://github.com/AyoubElHarrak/shiftmate.git
    cd shiftmate
+   npm install
+   ```
+2. Arranca el servidor de desarrollo:
+   ```bash
+   npx expo start
+   ```
+3. Abre la app con **Expo Go** (versión actual de la App Store o Google Play) escaneando el código QR.
+
+Si cambias de versión de Expo, borra `node_modules`, vuelve a ejecutar `npm install` y arranca con `npx expo start -c` para limpiar la caché.
+
+## 🧪 Tests
+
+```bash
+npm test
+```
+
+Los tests cubren el cálculo de horas y nómina, los turnos, los festivos, el CSV y el guardado de datos. Se ejecutan con la zona horaria `Europe/Madrid` (ver `jest.global-setup.js`).
+
+## 📁 Estructura
+
+```
+src/
+  context/AppContext.js     datos de la app (turnos, perfiles, festivos, ajustes) y guardado
+  screens/                  Calendario, Fichar, Resumen, Configurar, bienvenida
+  components/               gráfica de horas y ajustes de festivos
+  utils/
+    calculations.js         horas normales / nocturnas / festivas
+    payroll.js              bruto, deducciones y neto por perfil
+    shifts.js               turnos: crear, solapes, fichaje en curso
+    periods.js              agrupar por semana y mes
+    holidays.js             festivos (API y selección por comunidad)
+    export.js               CSV
+```
+
+## 📄 Licencia
+
+Ver [LICENSE](LICENSE).
