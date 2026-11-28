@@ -1,0 +1,75 @@
+import React, { useContext } from 'react'
+import TestRenderer, { act } from 'react-test-renderer'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { AppProvider, AppContext, migrateEntries } from '../AppContext'
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+)
+
+const flush = () => act(() => new Promise(r => setTimeout(r, 0)))
+
+beforeEach(async () => {
+  await AsyncStorage.clear()
+  jest.clearAllMocks()
+  global.fetch = jest.fn(() =>
+    Promise.resolve({ ok: true, json: () => Promise.resolve([
+      { date: '2025-01-01', global: true },
+      { date: '2025-03-19', global: false } // autonómico: se excluye
+    ]) })
+  )
+})
+
+async function renderProvider() {
+  const ctx = {}
+  const Probe = () => { Object.assign(ctx, useContext(AppContext)); return null }
+  await act(async () => { TestRenderer.create(<AppProvider><Probe /></AppProvider>) })
+  return ctx
+}
+
+test('no sobrescribe los fichajes guardados al arrancar', async () => {
+  const saved = [{ id: 'a', start: '2025-03-03T07:00:00.000Z', end: '2025-03-03T15:00:00.000Z' }]
+  await AsyncStorage.setItem('punchRecords', JSON.stringify(saved))
+  AsyncStorage.setItem.mockClear()
+
+  const ctx = await renderProvider()
+  await flush()
+
+  expect(ctx.entries).toEqual(saved)
+  const writes = AsyncStorage.setItem.mock.calls.filter(([k]) => k === 'punchRecords')
+  writes.forEach(([, v]) => expect(JSON.parse(v)).toEqual(saved))
+})
+
+test('addEntry guarda el fichaje con id y queda visible para todas las pantallas', async () => {
+  const ctx = await renderProvider()
+  await flush()
+  await act(async () => {
+    ctx.addEntry({ start: '2025-03-03T07:00:00.000Z', end: '2025-03-03T15:00:00.000Z' })
+  })
+  expect(ctx.entries).toHaveLength(1)
+  expect(ctx.entries[0].id).toEqual(expect.any(String))
+  expect(JSON.parse(await AsyncStorage.getItem('punchRecords'))).toEqual(ctx.entries)
+})
+
+test('carga los festivos nacionales del año de los fichajes', async () => {
+  await AsyncStorage.setItem('punchRecords', JSON.stringify([
+    { id: 'a', start: '2025-01-01T07:00:00.000Z', end: '2025-01-01T15:00:00.000Z' }
+  ]))
+  const ctx = await renderProvider()
+  await flush()
+  await flush()
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/2025/ES'))
+  expect(ctx.holidays).toContain('2025-01-01')
+  expect(ctx.holidays).not.toContain('2025-03-19')
+})
+
+test('migrateEntries añade id a los fichajes antiguos y descarta incompletos', () => {
+  const out = migrateEntries([
+    { start: '2025-03-03T07:00:00.000Z', end: '2025-03-03T15:00:00.000Z' },
+    { id: 'abc', start: '2025-03-04T07:00:00.000Z', end: '2025-03-04T15:00:00.000Z' },
+    { start: '2025-03-05T07:00:00.000Z' }
+  ])
+  expect(out).toHaveLength(2)
+  expect(out[0].id).toEqual(expect.any(String))
+  expect(out[1].id).toBe('abc')
+})

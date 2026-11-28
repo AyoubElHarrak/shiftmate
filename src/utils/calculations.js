@@ -1,75 +1,122 @@
 // src/utils/calculations.js
+//
+// Cálculo de horas y salario de los fichajes.
+//
+// Cada fichaje se recorre por tramos (cortando en 00:00, 06:00 y 22:00) y
+// cada tramo se clasifica según la hora y el día en que cae:
+//   - nocturno: entre las 22:00 y las 06:00
+//   - festivo:  el día del tramo está en la lista de festivos
+// Un tramo puede ser nocturno y festivo a la vez, y entonces cobra ambos pluses.
+//
+// Salario:
+//   base     = horas totales   × salario base (€/h)
+//   nocturno = horas nocturnas × plus nocturnidad (€/h)
+//   festivo  = horas festivas  × plus festivos (€/h)
 
-import { parseISO, differenceInMinutes, isWithinInterval, addDays, max, min, format, startOfDay, endOfDay } from 'date-fns'
+import { parseISO, addDays, format } from 'date-fns'
 
-export function splitNightMinutes(startIso, endIso) {
-  let start = parseISO(startIso)
-  let end   = parseISO(endIso)
-  if (end <= start) end = addDays(end, 1)
+export const NIGHT_START_HOUR = 22
+export const NIGHT_END_HOUR   = 6
 
-  const totalMins = differenceInMinutes(end, start)
+const toDate = value => (value instanceof Date ? value : parseISO(value))
 
-  // ventana nocturna: 22:00–24:00 y 00:00–06:00
-  const n1start = new Date(start); n1start.setHours(22,0,0)
-  const n1end   = new Date(start); n1end.setHours(24,0,0)
-  const n2start = new Date(start); n2start.setHours(0,0,0)
-  const n2end   = new Date(start); n2end.setHours(6,0,0)
-
-  const night1 = isWithinInterval(start, { start: n1start, end: n1end })
-    ? differenceInMinutes(min(end, n1end), max(start, n1start))
-    : 0
-  const night2 = isWithinInterval(end, { start: n2start, end: n2end })
-    ? differenceInMinutes(min(end, n2end), max(start, n2start))
-    : 0
-
-  const nightMins = Math.max(0, night1) + Math.max(0, night2)
-  return { totalMins, nightMins, normalMins: totalMins - nightMins }
+// Devuelve [inicio, fin] como Date. Si la salida es anterior o igual a la
+// entrada, se entiende que el turno termina al día siguiente.
+export function normalizeShift(start, end) {
+  const s = toDate(start)
+  let e   = toDate(end)
+  if (e <= s) e = addDays(e, 1)
+  return [s, e]
 }
 
-export function calcHolidayMinutes(startIso, endIso, holidays = []) {
-  // siempre protegemos holidays
-  const hols = Array.isArray(holidays) ? holidays : []
-  const { totalMins } = splitNightMinutes(startIso, endIso)
-  const day = format(parseISO(startIso), 'yyyy-MM-dd')
+// Siguiente corte (06:00, 22:00 o medianoche) estrictamente posterior a `d`.
+function nextBoundary(d) {
+  const y = d.getFullYear(), m = d.getMonth(), day = d.getDate()
+  const candidates = [
+    new Date(y, m, day, NIGHT_END_HOUR),
+    new Date(y, m, day, NIGHT_START_HOUR),
+    new Date(y, m, day + 1, 0)
+  ]
+  return candidates.find(c => c > d)
+}
 
-  if (day !== format(parseISO(endIso), 'yyyy-MM-dd')) {
-    // fragmentar registro en dos días
-    const mid   = new Date(parseISO(startIso)); mid.setHours(24,0,0,0)
-    const mins1 = calcHolidayMinutes(startIso, mid.toISOString(), hols)
-    const mins2 = calcHolidayMinutes(mid.toISOString(), endIso, hols)
-    return mins1 + mins2
+const isNightHour = h => h >= NIGHT_START_HOUR || h < NIGHT_END_HOUR
+
+/**
+ * Reparte los minutos de un fichaje.
+ * normalMins son los minutos que no son ni nocturnos ni festivos.
+ * @returns {{ totalMins: number, normalMins: number, nightMins: number, holidayMins: number }}
+ */
+export function splitShiftMinutes(start, end, holidays = []) {
+  const holidaySet = new Set(Array.isArray(holidays) ? holidays : [])
+  const [s, e] = normalizeShift(start, end)
+
+  let totalMins = 0, normalMins = 0, nightMins = 0, holidayMins = 0
+  let cursor = s
+  while (cursor < e) {
+    const boundary  = nextBoundary(cursor)
+    const next      = boundary < e ? boundary : e
+    const mins      = (next - cursor) / 60000
+    const isNight   = isNightHour(cursor.getHours())
+    const isHoliday = holidaySet.has(format(cursor, 'yyyy-MM-dd'))
+
+    totalMins += mins
+    if (isNight)   nightMins   += mins
+    if (isHoliday) holidayMins += mins
+    if (!isNight && !isHoliday) normalMins += mins
+
+    cursor = next
+  }
+  return { totalMins, normalMins, nightMins, holidayMins }
+}
+
+const round2 = n => Math.round(n * 100) / 100
+const num    = v => {
+  const n = parseFloat(v)
+  return Number.isFinite(n) ? n : 0
+}
+
+/**
+ * Resumen de horas y salario bruto de una lista de fichajes.
+ * @param {Array<{start: string, end: string}>} entries
+ * @param {{hourlyRate?: number, extraNightRate?: number, extraHolidayRate?: number}} config
+ * @param {string[]} holidays fechas 'yyyy-MM-dd'
+ */
+export function calcSummary(entries = [], config = {}, holidays = []) {
+  let total = 0, normal = 0, night = 0, holiday = 0
+  for (const e of Array.isArray(entries) ? entries : []) {
+    if (!e || !e.start || !e.end) continue
+    const m = splitShiftMinutes(e.start, e.end, holidays)
+    total   += m.totalMins
+    normal  += m.normalMins
+    night   += m.nightMins
+    holiday += m.holidayMins
   }
 
-  return hols.includes(day) ? totalMins : 0
-}
+  const hours = {
+    total:   total / 60,
+    normal:  normal / 60,
+    night:   night / 60,
+    holiday: holiday / 60
+  }
 
-export function calcSummary(entries = [], config = {}, holidays = []) {
-  const hols = Array.isArray(holidays) ? holidays : []
-  let totalNormal  = 0
-  let totalNight   = 0
-  let totalHoliday = 0
-
-  // protegemos entries, debe ser array
-  (Array.isArray(entries) ? entries : []).forEach(e => {
-    const { normalMins, nightMins } = splitNightMinutes(e.start, e.end)
-    const holidayMins = calcHolidayMinutes(e.start, e.end, hols)
-    totalNight   += nightMins
-    totalHoliday += holidayMins
-    totalNormal  += normalMins - holidayMins
-  })
-
-  const toHrs = m => Math.round((m/60)*100)/100
-  const hNorm = toHrs(totalNormal),
-        hNoc  = toHrs(totalNight),
-        hHol  = toHrs(totalHoliday)
-
-  const payNorm = hNorm * (config.hourlyRate        || 0)
-  const payNoc  = hNoc  * (config.extraNightRate    || 0)
-  const payHol  = hHol  * (config.extraHolidayRate  || 0)
-  const total   = Math.round((payNorm + payNoc + payHol)*100)/100
+  const payBase    = hours.total   * num(config.hourlyRate)
+  const payNight   = hours.night   * num(config.extraNightRate)
+  const payHoliday = hours.holiday * num(config.extraHolidayRate)
 
   return {
-    hours: { normal: hNorm, night: hNoc, holiday: hHol },
-    pay:   { normal: payNorm, night: payNoc, holiday: payHol, total }
+    hours: {
+      total:   round2(hours.total),
+      normal:  round2(hours.normal),
+      night:   round2(hours.night),
+      holiday: round2(hours.holiday)
+    },
+    pay: {
+      base:    round2(payBase),
+      night:   round2(payNight),
+      holiday: round2(payHoliday),
+      total:   round2(payBase + payNight + payHoliday)
+    }
   }
 }
+

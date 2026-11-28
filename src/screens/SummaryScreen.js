@@ -17,14 +17,12 @@ import {
 import { format }       from 'date-fns'
 import { es }           from 'date-fns/locale'
 import { generateCsv }  from '../utils/export'
+import { calcSummary }  from '../utils/calculations'
 import * as FileSystem  from 'expo-file-system'
 import * as Sharing     from 'expo-sharing'
 
-// Convierte minutos a horas con dos decimales
-const minutesToHours = mins => Math.round((mins / 60) * 100) / 100
-
 export default function SummaryScreen() {
-  const { entries = [], jobs = [] } = useContext(AppContext)
+  const { entries = [], jobs = [], holidays = [] } = useContext(AppContext)
 
   const today = new Date()
   const [monthStart, setMonthStart] = useState(startOfMonth(today))
@@ -69,26 +67,11 @@ export default function SummaryScreen() {
     [entries, monthStart]
   )
 
-  // Sumar minutos trabajados
-  const totalWeekMinutes = weekEntries.reduce((sum, e) => {
-    const st = new Date(e.start)
-    let en = new Date(e.end)
-    if (en <= st) en = new Date(en.getTime() + 24 * 3600 * 1000)
-    return sum + Math.round((en - st) / 60000)
-  }, 0)
-  const totalMonthMinutes = monthEntries.reduce((sum, e) => {
-    const st = new Date(e.start)
-    let en = new Date(e.end)
-    if (en <= st) en = new Date(en.getTime() + 24 * 3600 * 1000)
-    return sum + Math.round((en - st) / 60000)
-  }, 0)
-
-  // Convertir a horas y calcular importe según tarifa base
-  const hoursWeek  = minutesToHours(totalWeekMinutes)
-  const hoursMonth = minutesToHours(totalMonthMinutes)
-  const rate       = jobs[0]?.hourlyRate || 0
-  const payWeek    = Math.round(hoursWeek  * rate * 100) / 100
-  const payMonth   = Math.round(hoursMonth * rate * 100) / 100
+  // Horas (normales, nocturnas, festivas) y salario bruto con pluses.
+  // De momento se usa el primer perfil de trabajo configurado.
+  const job   = jobs[0]
+  const week  = useMemo(() => calcSummary(weekEntries,  job, holidays), [weekEntries,  job, holidays])
+  const month = useMemo(() => calcSummary(monthEntries, job, holidays), [monthEntries, job, holidays])
 
   // Función unificada para exportar CSV
   const exportCsv = async (slice, prefix) => {
@@ -148,16 +131,19 @@ export default function SummaryScreen() {
 
       {/* Totales de Horas y € */}
       <View style={styles.footer}>
-        <View style={styles.footerBlock}>
-          <Text style={styles.footerLabel}>Horas semana</Text>
-          <Text style={styles.footerValue}>{hoursWeek.toFixed(2)}</Text>
-          <Text style={styles.footerSub}>€ {payWeek.toFixed(2)}</Text>
-        </View>
-        <View style={styles.footerBlock}>
-          <Text style={styles.footerLabel}>Horas mes</Text>
-          <Text style={styles.footerValue}>{hoursMonth.toFixed(2)}</Text>
-          <Text style={styles.footerSub}>€ {payMonth.toFixed(2)}</Text>
-        </View>
+        {[['Semana', week], ['Mes', month]].map(([label, sum]) => (
+          <View key={label} style={styles.footerBlock}>
+            <Text style={styles.footerLabel}>Horas {label.toLowerCase()}</Text>
+            <Text style={styles.footerValue}>{sum.hours.total.toFixed(2)}</Text>
+            <Text style={styles.footerSub}>€ {sum.pay.total.toFixed(2)}</Text>
+            <Text style={styles.footerDetail}>
+              Nocturnas {sum.hours.night.toFixed(2)} h · € {sum.pay.night.toFixed(2)}
+            </Text>
+            <Text style={styles.footerDetail}>
+              Festivas {sum.hours.holiday.toFixed(2)} h · € {sum.pay.holiday.toFixed(2)}
+            </Text>
+          </View>
+        ))}
       </View>
     </View>
   )
@@ -210,5 +196,10 @@ const styles = StyleSheet.create({
   footerSub: {
     fontSize: 12,
     color:    '#777'
+  },
+  footerDetail: {
+    fontSize:  11,
+    color:     '#777',
+    marginTop: 2
   }
 })
