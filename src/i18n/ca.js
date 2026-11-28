@@ -610,5 +610,16 @@ export default {
   "{now} este año frente a {before} en los mismos meses de {year}.": "{now} aquest any respecte a {before} en els mateixos mesos del {year}.",
   "Neto": "Net",
   "Neto por hora": "Net per hora",
-  "Cuando tengas turnos de {year} podrás comparar los dos años.": "Quan tinguis torns del {year} podràs comparar els dos anys."
+  "Cuando tengas turnos de {year} podrás comparar los dos años.": "Quan tinguis torns del {year} podràs comparar els dos anys.",
+  "Turno": "Torn",
+  "No se pudo exportar el calendario": "No s'ha pogut exportar el calendari",
+  "Exportar al calendario": "Exportar al calendari",
+  "Crea un archivo .ics con tus turnos para verlos en el calendario del teléfono. Si lo vuelves a exportar, se actualizan en vez de duplicarse.": "Crea un fitxer .ics amb els teus torns per veure'ls al calendari del telèfon. Si el tornes a exportar, s'actualitzen en lloc de duplicar-se.",
+  "Próximos 3 meses": "Propers 3 mesos",
+  "Incluir los turnos planificados": "Incloure els torns planificats",
+  "1 turno": "1 torn",
+  "{n} turnos": "{n} torns",
+  "Abrir en Calendario": "Obrir al Calendari",
+  "Compartir .ics": "Compartir .ics",
+  "3 meses": "3 mesos"
 }

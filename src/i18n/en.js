@@ -610,5 +610,16 @@ export default {
   "{now} este año frente a {before} en los mismos meses de {year}.": "{now} this year versus {before} in the same months of {year}.",
   "Neto": "Net",
   "Neto por hora": "Net per hour",
-  "Cuando tengas turnos de {year} podrás comparar los dos años.": "Once you have shifts from {year} you'll be able to compare both years."
+  "Cuando tengas turnos de {year} podrás comparar los dos años.": "Once you have shifts from {year} you'll be able to compare both years.",
+  "Turno": "Shift",
+  "No se pudo exportar el calendario": "Couldn't export the calendar",
+  "Exportar al calendario": "Export to calendar",
+  "Crea un archivo .ics con tus turnos para verlos en el calendario del teléfono. Si lo vuelves a exportar, se actualizan en vez de duplicarse.": "Creates an .ics file with your shifts so you can see them in your phone's calendar. If you export again, they're updated instead of duplicated.",
+  "Próximos 3 meses": "Next 3 months",
+  "Incluir los turnos planificados": "Include planned shifts",
+  "1 turno": "1 shift",
+  "{n} turnos": "{n} shifts",
+  "Abrir en Calendario": "Open in Calendar",
+  "Compartir .ics": "Share .ics",
+  "3 meses": "3 months"
 }

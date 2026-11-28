@@ -57,6 +57,7 @@ import { useT, getLanguage, dec, moneyNum, capitalize, dayLong, dayShort, monthY
 import ClockReminder from '../components/ClockReminder'
 import { warningText } from '../components/WorkLimitsCard'
 import ShiftSwaps from '../components/ShiftSwaps'
+import IcsExport from '../components/IcsExport'
 import { dayWarnings } from '../utils/workLimits'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
@@ -121,6 +122,7 @@ export default function CalendarScreen() {
   const [vacationForm, setVacationForm] = useState(null) // { allowance, mode }
   const [roster, setRoster] = useState(null)             // cuadrante rotativo en edición
   const [rosterPicker, setRosterPicker] = useState(null) // { key: 'M'|'T'|'N', field: 'from'|'to' }
+  const [icsOpen, setIcsOpen] = useState(false)
 
   // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
@@ -386,6 +388,8 @@ export default function CalendarScreen() {
           subtitle={capitalize(dayLong(new Date()))}
           right={<View style={styles.headerActions}>
             <HideMoneyButton />
+            <IconButton icon="calendar-export" mode="contained-tonal" testID="export-ics"
+              accessibilityLabel={t('Exportar al calendario')} onPress={() => setIcsOpen(true)} />
             <IconButton icon="share-variant" mode="contained-tonal" testID="share-week"
               accessibilityLabel={t('Compartir los turnos de la semana')} onPress={shareWeek} />
           </View>}
@@ -567,6 +571,7 @@ export default function CalendarScreen() {
         </Button>
 
         <ShiftSwaps day={selectedDay} />
+        <IcsExport visible={icsOpen} onDismiss={() => setIcsOpen(false)} month={visibleMonth} onDone={setSnack} />
 
         {copied && (
           <View style={styles.pasteRow}>
