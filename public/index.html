@@ -28,22 +28,38 @@
       html,
       body {
         height: 100%;
+        margin: 0;
       }
       body {
         overflow: hidden;
-        margin: 0;
         overscroll-behavior: none;
         -webkit-text-size-adjust: 100%;
         -webkit-tap-highlight-color: transparent;
-        background: #F4F5F9;
+        /* Arriba (barra de estado) el color de fondo de la app; abajo (barra de
+           inicio del iPhone) el de la barra de pestañas */
+        background: linear-gradient(to bottom, #F4F5F9 50%, #FFFFFF 50%);
       }
       @media (prefers-color-scheme: dark) {
-        body { background: #0B0E14; }
+        body { background: linear-gradient(to bottom, #0B0E14 50%, #161A23 50%); }
       }
+      /* La app ocupa solo la parte visible: fuera quedan el reloj / notch y la
+         barra de inicio (zonas seguras). position: fixed sigue el alto real de
+         la pantalla también en Safari con su barra de herramientas. */
       #root {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+          env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
         display: flex;
-        height: 100%;
+        flex-direction: column;
+      }
+      #root > * {
         flex: 1;
+        min-height: 0;
       }
     </style>
   </head>
