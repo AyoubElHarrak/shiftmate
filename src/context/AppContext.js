@@ -6,7 +6,7 @@
 
 import React, { createContext, useState, useEffect, useMemo, useRef } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { fetchHolidays } from '../utils/holidays'
+import { fetchHolidays, selectHolidays } from '../utils/holidays'
 import { openShift, closeShift } from '../utils/shifts'
 
 export const AppContext = createContext()
@@ -14,7 +14,9 @@ export const AppContext = createContext()
 // Claves de AsyncStorage
 const ENTRIES_KEY  = 'punchRecords'
 const JOBS_KEY     = 'jobProfiles'
-const HOLIDAYS_KEY = 'holidaysByYear' // { [year]: ['yyyy-MM-dd', …] }
+const HOLIDAYS_KEY = 'holidaysCacheV2' // { [year]: [{ date, name, global, counties }] }
+const OLD_HOLIDAYS_KEY = 'holidaysByYear' // caché antigua (solo fechas nacionales)
+const SETTINGS_KEY = 'settings'        // { region, customHolidays: [{ date, name }] }
 const ACTIVE_KEY   = 'activeShift'    // fichaje en curso { start, jobId } o null
 const COUNTRY      = 'ES'
 
@@ -31,6 +33,7 @@ export function AppProvider({ children }) {
   const [jobs, setJobs]                     = useState([])
   const [holidaysByYear, setHolidaysByYear] = useState({})
   const [activeShift, setActiveShift]       = useState(null)
+  const [settings, setSettings]             = useState({ region: null, customHolidays: [] })
   const [loaded, setLoaded]                 = useState(false)
   const fetchingYears = useRef(new Set())
 
@@ -38,16 +41,19 @@ export function AppProvider({ children }) {
   useEffect(() => {
     ;(async () => {
       try {
-        const [e, j, h, a] = await Promise.all([
+        const [e, j, h, a, st] = await Promise.all([
           AsyncStorage.getItem(ENTRIES_KEY),
           AsyncStorage.getItem(JOBS_KEY),
           AsyncStorage.getItem(HOLIDAYS_KEY),
-          AsyncStorage.getItem(ACTIVE_KEY)
+          AsyncStorage.getItem(ACTIVE_KEY),
+          AsyncStorage.getItem(SETTINGS_KEY)
         ])
+        AsyncStorage.removeItem(OLD_HOLIDAYS_KEY)
         if (e) setEntries(migrateEntries(JSON.parse(e)))
         if (j) setJobs(JSON.parse(j))
         if (h) setHolidaysByYear(JSON.parse(h))
         if (a) setActiveShift(JSON.parse(a))
+        if (st) setSettings(prev => ({ ...prev, ...JSON.parse(st) }))
       } catch (err) {
         console.error('Error loading data', err)
       } finally {
@@ -69,6 +75,10 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(HOLIDAYS_KEY, JSON.stringify(holidaysByYear))
   }, [holidaysByYear, loaded])
+
+  useEffect(() => {
+    if (loaded) AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+  }, [settings, loaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -93,10 +103,23 @@ export function AppProvider({ children }) {
     })
   }, [entries, loaded, holidaysByYear])
 
-  const holidays = useMemo(
-    () => Object.values(holidaysByYear).flat(),
-    [holidaysByYear]
+  // Festivos que aplican (nacionales + comunidad + locales), con nombre…
+  const holidayList = useMemo(
+    () => selectHolidays(holidaysByYear, settings.region, settings.customHolidays),
+    [holidaysByYear, settings.region, settings.customHolidays]
   )
+  // …y solo las fechas, que es lo que usan los cálculos.
+  const holidays = useMemo(() => holidayList.map(h => h.date), [holidayList])
+
+  const setRegion = region => setSettings(s => ({ ...s, region }))
+  const addCustomHoliday = h => setSettings(s => ({
+    ...s,
+    customHolidays: [...s.customHolidays.filter(x => x.date !== h.date), h]
+      .sort((a, b) => a.date.localeCompare(b.date))
+  }))
+  const removeCustomHoliday = date => setSettings(s => ({
+    ...s, customHolidays: s.customHolidays.filter(x => x.date !== date)
+  }))
 
   // Funciones para manipular fichajes
   const addEntry    = entry   => setEntries(prev => [...prev, { ...entry, id: entry.id || newId() }])
@@ -128,6 +151,11 @@ export function AppProvider({ children }) {
       entries,
       jobs,
       holidays,
+      holidayList,
+      settings,
+      setRegion,
+      addCustomHoliday,
+      removeCustomHoliday,
       activeShift,
       clockIn,
       clockOut,

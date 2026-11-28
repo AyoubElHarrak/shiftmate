@@ -41,6 +41,9 @@ LocaleConfig.locales['es'] = {
 }
 LocaleConfig.defaultLocale = 'es'
 
+const SHIFT_DOT   = { key: 'turno', color: '#3B82F6' }
+const HOLIDAY_DOT = { key: 'festivo', color: '#DC2626' }
+
 const pad = n => String(n).padStart(2, '0')
 const hmLabel = t => (t ? `${pad(t.hours)}:${pad(t.minutes)}` : '--:--')
 const hmFromIso = iso => {
@@ -49,7 +52,7 @@ const hmFromIso = iso => {
 }
 
 export default function CalendarScreen() {
-  const { entries, jobs, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
+  const { entries, jobs, holidayList, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
   const route      = useRoute()
   const navigation = useNavigation()
 
@@ -69,14 +72,20 @@ export default function CalendarScreen() {
 
   const dayShifts = useMemo(() => shiftsOnDay(entries, selectedDay), [entries, selectedDay])
 
+  // Puntos: azul = hay turnos, rojo = festivo
   const marked = useMemo(() => {
     const m = {}
-    entries.forEach(r => {
-      m[format(parseISO(r.start), 'yyyy-MM-dd')] = { marked: true, dotColor: '#3B82F6' }
-    })
-    m[selectedDay] = { ...(m[selectedDay] || {}), selected: true, selectedColor: '#3B82F6' }
+    const add = (day, dot) => {
+      m[day] = m[day] || { dots: [] }
+      if (!m[day].dots.some(d => d.key === dot.key)) m[day].dots.push(dot)
+    }
+    entries.forEach(r => add(format(parseISO(r.start), 'yyyy-MM-dd'), SHIFT_DOT))
+    holidayList.forEach(h => add(h.date, HOLIDAY_DOT))
+    m[selectedDay] = { dots: [], ...(m[selectedDay] || {}), selected: true, selectedColor: '#3B82F6' }
     return m
-  }, [entries, selectedDay])
+  }, [entries, holidayList, selectedDay])
+
+  const holiday = holidayList.find(h => h.date === selectedDay)
 
   const lastJobId = useMemo(() => {
     const last = [...entries].sort((a, b) => parseISO(b.start) - parseISO(a.start))[0]
@@ -135,8 +144,10 @@ export default function CalendarScreen() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.container}>
         <Calendar
+          testID="calendar"
           firstDay={1}
           current={selectedDay}
+          markingType="multi-dot"
           markedDates={marked}
           onDayPress={day => setSelectedDay(day.dateString)}
         />
@@ -144,8 +155,12 @@ export default function CalendarScreen() {
 
         <Text style={styles.label}>
           {format(parseISO(selectedDay), 'dd/MM/yyyy')}
-          {dayShifts.length > 0 && ` · ${totalDay.toFixed(2)} h`}
+          {dayShifts.length > 0 && ` · ${totalDay.toFixed(2).replace(".", ",")} h`}
         </Text>
+
+        {holiday && (
+          <Text style={styles.holiday} testID="holiday-label">Festivo {holiday.kind}: {holiday.name}</Text>
+        )}
 
         {dayShifts.length === 0 && (
           <Text style={styles.empty}>No hay turnos este día.</Text>
@@ -157,7 +172,7 @@ export default function CalendarScreen() {
             testID="shift-item"
             style={styles.shift}
             title={shiftLabel(shift)}
-            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2)} h`}
+            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h`}
             left={props => <List.Icon {...props} icon="clock-outline" />}
             right={() => (
               <View style={styles.actions}>
@@ -265,6 +280,7 @@ const styles = StyleSheet.create({
   container:  { padding: 16, paddingBottom: 32 },
   label:      { textAlign: 'center', marginBottom: 12, fontWeight: '600' },
   empty:      { textAlign: 'center', color: '#6B7280', marginBottom: 12 },
+  holiday:    { textAlign: 'center', color: '#DC2626', marginBottom: 12 },
   shift:      { backgroundColor: '#fff', borderRadius: 8, marginBottom: 8 },
   actions:    { flexDirection: 'row', alignItems: 'center' },
   addBtn:     { marginTop: 8 },

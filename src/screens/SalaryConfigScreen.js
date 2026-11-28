@@ -13,6 +13,7 @@ import {
 import { Formik, FieldArray } from 'formik'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
+import HolidaySettings from '../components/HolidaySettings'
 
 // Normaliza decimales: acepta coma o punto, hasta 2 decimales
 const normalizeDecimal = value => {
@@ -332,6 +333,8 @@ export default function SalaryConfigScreen() {
           </View>
         )}
       </Formik>
+
+      <HolidaySettings />
     </ScrollView>
   )
 }
