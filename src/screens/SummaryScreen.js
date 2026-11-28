@@ -27,6 +27,7 @@ import { generateCsv, generateYearCsv } from '../utils/export'
 import { calcPayroll, calcYear, goalProgress, grossComposition, NO_JOB } from '../utils/payroll'
 import PayCompositionChart from '../components/PayCompositionChart'
 import PayrollSimulator from '../components/PayrollSimulator'
+import WorkLimitsCard from '../components/WorkLimitsCard'
 import { monthComparison, yearComparison } from '../utils/payslips'
 import { applyAutoIrpf, compareWithholding } from '../utils/irpf'
 import { buildMonthReport } from '../utils/report'
@@ -345,6 +346,13 @@ export default function SummaryScreen() {
           </Button>
         )}
       </View>
+
+      <WorkLimitsCard
+        entries={filtered}
+        planned={jobFilter === ALL ? planned : planned.filter(e => jobForShift(e, jobs)?.id === jobFilter)}
+        monthStart={monthStart}
+        monthEnd={addMonths(monthStart, 1)}
+      />
 
       {bank.length > 0 && (
         <View style={styles.card} testID="hours-bank">

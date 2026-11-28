@@ -55,6 +55,8 @@ import HideMoneyButton from '../components/HideMoneyButton'
 import { weekText, shareText } from '../utils/shareWeek'
 import { useT, getLanguage, dec, moneyNum, capitalize, dayLong, dayShort, monthYear } from '../i18n'
 import ClockReminder from '../components/ClockReminder'
+import { warningText } from '../components/WorkLimitsCard'
+import { dayWarnings } from '../utils/workLimits'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
@@ -287,7 +289,16 @@ export default function CalendarScreen() {
     } else if (form.id) updateEntry(shift)
     else addEntry(shift)
     setForm(null)
-    setSnack(form.id ? t('Turno actualizado') : isPlanned ? t('Turno planificado') : t('Turno guardado'))
+    // Aviso si el turno no respeta los límites de jornada o descanso
+    const others = list => list.filter(e => e.id !== shift.id)
+    const day0 = parseISO(selectedDay)
+    const warn = dayWarnings({
+      entries: isPlanned ? entries : [...others(entries), shift],
+      planned: isPlanned ? [...others(planned), shift] : planned,
+      from: addDays(day0, -1), to: addDays(day0, 2), settings
+    }).find(w => w.type !== 'streak' || w.day >= selectedDay)
+    const done = form.id ? t('Turno actualizado') : isPlanned ? t('Turno planificado') : t('Turno guardado')
+    setSnack(warn ? `${done}. ${t('Ojo')}: ${warningText(warn, settings)}` : done)
   }
 
   const confirmOne = shift => {
@@ -874,7 +885,7 @@ export default function CalendarScreen() {
         }}
       />
 
-      <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={2000}>
+      <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={snack.length > 40 ? 6000 : 2000}>
         {snack}
       </Snackbar>
     </View>

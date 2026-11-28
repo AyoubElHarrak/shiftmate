@@ -558,5 +558,22 @@ export default {
   "Parte generada de la paga extra: {amount}": "Part generada de la paga extra: {amount}",
   "Indemnización: {n}": "Indemnització: {n}",
   "{days} días de salario ({daily}/día) por {months} meses trabajados": "{days} dies de salari ({daily}/dia) per {months} mesos treballats",
-  "Es una estimación en bruto. El finiquito tributa como la nómina; la indemnización legal por despido no paga IRPF. Revisa tu convenio y, si no estás de acuerdo, firma «no conforme».": "És una estimació en brut. La liquidació tributa com la nòmina; la indemnització legal per acomiadament no paga IRPF. Revisa el teu conveni i, si no hi estàs d'acord, signa «no conforme»."
+  "Es una estimación en bruto. El finiquito tributa como la nómina; la indemnización legal por despido no paga IRPF. Revisa tu convenio y, si no estás de acuerdo, firma «no conforme».": "És una estimació en brut. La liquidació tributa com la nòmina; la indemnització legal per acomiadament no paga IRPF. Revisa el teu conveni i, si no hi estàs d'acord, signa «no conforme».",
+  "{date}: {h} de trabajo (máximo {max} al día)": "{date}: {h} de feina (màxim {max} al dia)",
+  "{date}: solo {h} de descanso desde la jornada anterior (mínimo {min})": "{date}: només {h} de descans des de la jornada anterior (mínim {min})",
+  "{from} – {to}: {n} días seguidos (descanso semanal: día y medio)": "{from} – {to}: {n} dies seguits (descans setmanal: dia i mig)",
+  "planificado": "planificat",
+  "Media de {h} a la semana en {year} (máximo 40 h de media)": "Mitjana de {h} a la setmana el {year} (màxim 40 h de mitjana)",
+  "{h} por encima de 40 h semanales en {year} (máximo 80 horas extra al año)": "{h} per sobre de 40 h setmanals el {year} (màxim 80 hores extra l'any)",
+  "Control de jornada": "Control de jornada",
+  "Este mes cumples los límites de jornada y descanso.": "Aquest mes compleixes els límits de jornada i descans.",
+  "Según el Estatuto de los Trabajadores. Tu convenio puede repartir la jornada de otra forma; cambia los límites en Configurar.": "Segons l'Estatut dels Treballadors. El teu conveni pot repartir la jornada d'una altra manera; canvia els límits a Configurar.",
+  "Avisos de jornada y descanso": "Avisos de jornada i descans",
+  "Avisa si trabajas más horas de las permitidas, descansas menos de lo mínimo entre turnos o encadenas más de 6 días.": "Avisa si treballes més hores de les permeses, descanses menys del mínim entre torns o encadenes més de 6 dies.",
+  "Máximo al día (h)": "Màxim al dia (h)",
+  "Máximo de horas al día": "Màxim d'hores al dia",
+  "Descanso mínimo (h)": "Descans mínim (h)",
+  "Descanso mínimo entre jornadas": "Descans mínim entre jornades",
+  "Por ley: 9 horas al día y 12 de descanso, salvo que tu convenio diga otra cosa.": "Per llei: 9 hores al dia i 12 de descans, tret que el teu conveni digui una altra cosa.",
+  "Ojo": "Compte"
 }

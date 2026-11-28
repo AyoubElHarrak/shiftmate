@@ -159,6 +159,7 @@ export function AppProvider({ children }) {
   const setLanguagePref = language => setSettings(s => ({ ...s, language }))
   const setReminderConfig = reminder => setSettings(s => ({ ...s, reminder }))
   const setTaxProfile = taxProfile => setSettings(s => ({ ...s, taxProfile }))
+  const setWorkLimits = workLimits => setSettings(s => ({ ...s, workLimits }))
   const toggleHideMoney = () => setSettings(s => ({ ...s, hideMoney: !s.hideMoney }))
   // Avisos para fichar descartados (solo mientras la app está abierta)
   const [dismissedReminders, setDismissed] = useState([])
@@ -253,6 +254,7 @@ export function AppProvider({ children }) {
       setRosterConfig,
       setReminderConfig,
       setTaxProfile,
+      setWorkLimits,
       setLanguagePref,
       language: settings.language,
       hideMoney: !!settings.hideMoney,

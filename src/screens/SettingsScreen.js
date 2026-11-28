@@ -15,6 +15,7 @@ import { makeStyles } from '../theme'
 import { useT } from '../i18n'
 import LanguageSettings from '../components/LanguageSettings'
 import TaxSettings from '../components/TaxSettings'
+import WorkLimitsSettings from '../components/WorkLimitsSettings'
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets()
@@ -28,6 +29,7 @@ export default function SettingsScreen() {
         <HolidaySettings />
         <VacationSettings />
         <TaxSettings />
+        <WorkLimitsSettings />
         <ReminderSettings />
         <BackupSettings />
       </ScrollView>

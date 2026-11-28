@@ -558,5 +558,22 @@ export default {
   "Parte generada de la paga extra: {amount}": "Accrued part of the extra payment: {amount}",
   "Indemnización: {n}": "Severance: {n}",
   "{days} días de salario ({daily}/día) por {months} meses trabajados": "{days} days' pay ({daily}/day) for {months} months worked",
-  "Es una estimación en bruto. El finiquito tributa como la nómina; la indemnización legal por despido no paga IRPF. Revisa tu convenio y, si no estás de acuerdo, firma «no conforme».": "This is a gross estimate. The final settlement is taxed like your pay; statutory dismissal compensation is income-tax free. Check your collective agreement and, if you disagree, sign «no conforme»."
+  "Es una estimación en bruto. El finiquito tributa como la nómina; la indemnización legal por despido no paga IRPF. Revisa tu convenio y, si no estás de acuerdo, firma «no conforme».": "This is a gross estimate. The final settlement is taxed like your pay; statutory dismissal compensation is income-tax free. Check your collective agreement and, if you disagree, sign «no conforme».",
+  "{date}: {h} de trabajo (máximo {max} al día)": "{date}: {h} of work (max. {max} a day)",
+  "{date}: solo {h} de descanso desde la jornada anterior (mínimo {min})": "{date}: only {h} of rest since the previous working day (min. {min})",
+  "{from} – {to}: {n} días seguidos (descanso semanal: día y medio)": "{from} – {to}: {n} days in a row (weekly rest: a day and a half)",
+  "planificado": "planned",
+  "Media de {h} a la semana en {year} (máximo 40 h de media)": "Average of {h} a week in {year} (max. 40 h on average)",
+  "{h} por encima de 40 h semanales en {year} (máximo 80 horas extra al año)": "{h} above 40 h a week in {year} (max. 80 overtime hours a year)",
+  "Control de jornada": "Working time check",
+  "Este mes cumples los límites de jornada y descanso.": "This month you're within the working time and rest limits.",
+  "Según el Estatuto de los Trabajadores. Tu convenio puede repartir la jornada de otra forma; cambia los límites en Configurar.": "Based on Spain's Workers' Statute. Your collective agreement may set hours differently; change the limits in Settings.",
+  "Avisos de jornada y descanso": "Working time and rest warnings",
+  "Avisa si trabajas más horas de las permitidas, descansas menos de lo mínimo entre turnos o encadenas más de 6 días.": "Warns you if you work more hours than allowed, rest less than the minimum between shifts, or work more than 6 days in a row.",
+  "Máximo al día (h)": "Max. per day (h)",
+  "Máximo de horas al día": "Maximum hours per day",
+  "Descanso mínimo (h)": "Minimum rest (h)",
+  "Descanso mínimo entre jornadas": "Minimum rest between working days",
+  "Por ley: 9 horas al día y 12 de descanso, salvo que tu convenio diga otra cosa.": "By law: 9 hours a day and 12 hours' rest, unless your collective agreement says otherwise.",
+  "Ojo": "Careful"
 }
