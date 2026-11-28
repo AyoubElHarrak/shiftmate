@@ -1,7 +1,7 @@
 // src/navigation/MainTabs.js
 
 import React from 'react'
-import { StyleSheet } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { MaterialCommunityIcons }    from '@expo/vector-icons'
 import { useTheme } from 'react-native-paper'
@@ -34,7 +34,10 @@ export default function MainTabs() {
         tabBarStyle: {
           backgroundColor: theme.colors.surface,
           borderTopColor:  theme.colors.outlineVariant,
-          borderTopWidth:  StyleSheet.hairlineWidth
+          borderTopWidth:  StyleSheet.hairlineWidth,
+          // En web la barra no suma la zona segura (la pone el CSS), así que
+          // le damos alto suficiente para que el texto no se corte
+          ...(Platform.OS === 'web' ? { height: 64, paddingTop: 4, paddingBottom: 4 } : null)
         },
         tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11, lineHeight: 14 },
         tabBarIcon: ({ color, size, focused }) => {
