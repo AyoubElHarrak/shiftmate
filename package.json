@@ -23,9 +23,11 @@
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.15",
     "expo-font": "~58.0.12",
+    "expo-print": "~58.0.9",
     "expo-sharing": "~58.0.24",
     "expo-status-bar": "~58.0.5",
     "formik": "^2.4.6",
+    "jspdf": "^4.2.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -48,6 +50,9 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
-    "globalSetup": "./jest.global-setup.js"
+    "globalSetup": "./jest.global-setup.js",
+    "moduleNameMapper": {
+      "^jspdf$": "<rootDir>/node_modules/jspdf/dist/jspdf.node.min.js"
+    }
   }
 }

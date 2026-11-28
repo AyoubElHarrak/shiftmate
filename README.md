@@ -7,8 +7,11 @@
 - **Fichar en tiempo real**: «Fichar entrada» y «Fichar salida», con contador en vivo. El fichaje en curso se conserva aunque cierres la app.
 - **Calendario de turnos**: varios turnos por día, cada uno con su perfil de trabajo, descanso no retribuido y nota. Añadir, editar y borrar, con aviso de solapes. Los turnos que más repites aparecen como atajos, y un turno se puede copiar y pegar en otros días.
 - **Perfiles de trabajo**: salario base por hora, plus de nocturnidad y de festivos (€/h), IRPF y Seguridad Social (%), conceptos extra (€/mes), otras deducciones (%), otros conceptos no tributables (€/mes), y jornada semanal con plus de horas extra.
+- **Vacaciones, bajas y días libres**: se marcan en el calendario (uno o varios días seguidos), con el saldo de vacaciones del año en días laborables o naturales.
 - **Festivos**: nacionales y autonómicos descargados automáticamente, y locales añadidos a mano.
 - **Resumen**: gráficas semanal, mensual y anual, filtro por perfil, nómina estimada del mes (bruto, deducciones y neto), totales del año y objetivo mensual de horas o de neto.
+- **Nómina real**: apunta lo que cobraste cada mes (neto y, si quieres, bruto) y la app te dice si coincide con la estimación o cuánto te falta o te sobra, y si la diferencia está en el bruto o en las deducciones.
+- **PDF del mes**: resumen con los turnos, la nómina estimada, la nómina real y las ausencias, para guardar o compartir (también en la web).
 - **Exportar CSV** de la semana, del mes o del año, listo para Excel en español.
 - **Copia de seguridad**: exportar todos los datos a un archivo JSON e importarlos de nuevo (en Configurar).
 
@@ -40,7 +43,7 @@ La versión web se publica sola en **https://ayoubelharrak.github.io/shiftmate/*
 - Los datos se guardan **solo en el iPhone** (almacenamiento del navegador). La web es pública pero no contiene datos de nadie.
 - La app del icono tiene su propio almacenamiento, distinto del de la pestaña de Safari y del de Expo Go. Para pasar tus turnos: *Configurar → Copia de seguridad → Exportar copia* en la app antigua e *Importar copia* en la nueva.
 - Si borras la app del inicio o los datos de Safari, se borran los turnos: exporta una copia de vez en cuando.
-- Exportar CSV o copia abre la hoja de compartir del iPhone (Guardar en Archivos, correo, WhatsApp…).
+- Exportar CSV, PDF o copia abre la hoja de compartir del iPhone (Guardar en Archivos, correo, WhatsApp…).
 
 Para probar la web en local: `npx expo start --web`.
 
@@ -55,6 +58,7 @@ Para probar la web en local: `npx expo start --web`.
 - **date-fns** (fechas)
 - **expo-file-system** y **expo-sharing** (CSV y copia de seguridad)
 - **expo-document-picker** (importar la copia de seguridad)
+- **expo-print** (PDF en el móvil) y **jsPDF** (PDF en la web)
 - **Jest** con **jest-expo** (tests)
 
 ## 🛠 Instalación y uso

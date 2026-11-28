@@ -1,7 +1,9 @@
 // src/screens/CalendarScreen.js
 //
 // Calendario de turnos: cada día puede tener varios turnos, cada uno con su
-// perfil de trabajo. Se pueden añadir, editar y borrar.
+// perfil de trabajo. Se pueden añadir, editar y borrar. Los días también se
+// pueden marcar como vacaciones, baja o día libre, con el saldo de vacaciones
+// del año.
 
 import React, { useState, useEffect, useContext, useMemo } from 'react'
 import { View, ScrollView } from 'react-native'
@@ -19,11 +21,12 @@ import {
   Snackbar,
   TextInput,
   TouchableRipple,
+  SegmentedButtons,
   useTheme
 } from 'react-native-paper'
 import { useRoute, useNavigation } from '@react-navigation/native'
 import { Calendar, LocaleConfig } from 'react-native-calendars'
-import { format, parseISO, startOfMonth, addMonths } from 'date-fns'
+import { format, parseISO, startOfMonth, addMonths, addDays, differenceInCalendarDays } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppContext } from '../context/AppContext'
@@ -38,6 +41,14 @@ import {
 } from '../utils/shifts'
 import { entriesBetween } from '../utils/periods'
 import { calcPayroll } from '../utils/payroll'
+import {
+  ABSENCE_TYPES,
+  ABSENCE_KEYS,
+  daysInRange,
+  countVacationDays,
+  vacationBalance,
+  vacationConfig
+} from '../utils/absences'
 import ScreenHeader from '../components/ScreenHeader'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
@@ -66,7 +77,10 @@ export default function CalendarScreen() {
   const insets = useSafeAreaInsets()
   const theme  = useTheme()
   const styles = useStyles()
-  const { entries, jobs, holidays = [], holidayList, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
+  const {
+    entries, jobs, holidays = [], holidayList, addEntry, updateEntry, deleteEntry,
+    absences = {}, markAbsence, clearAbsence, settings = {}, setVacationConfig
+  } = useContext(AppContext)
   const route      = useRoute()
   const navigation = useNavigation()
 
@@ -80,6 +94,8 @@ export default function CalendarScreen() {
   const [toDelete, setToDelete] = useState(null)
   const [copied, setCopied]     = useState(null) // turno copiado para pegar en otro día
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()))
+  const [absenceForm, setAbsenceForm] = useState(null) // { type, to }
+  const [vacationForm, setVacationForm] = useState(null) // { allowance, mode }
 
   // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
@@ -110,9 +126,11 @@ export default function CalendarScreen() {
       add(format(parseISO(r.start), 'yyyy-MM-dd'), { key: `job-${id}`, color: jobColor(jobs, id), selectedDotColor: '#FFFFFF' })
     })
     holidayList.forEach(h => add(h.date, { key: 'festivo', color: theme.colors.holiday, selectedDotColor: '#FFFFFF' }))
+    Object.entries(absences).forEach(([day, type]) =>
+      add(day, { key: 'ausencia', color: ABSENCE_TYPES[type].color, selectedDotColor: '#FFFFFF' }))
     m[selectedDay] = { dots: [], ...(m[selectedDay] || {}), selected: true, selectedColor: theme.colors.primary }
     return m
-  }, [entries, jobs, holidayList, selectedDay, theme])
+  }, [entries, jobs, holidayList, absences, selectedDay, theme])
 
   const calendarTheme = useMemo(() => ({
     calendarBackground:         theme.colors.surface,
@@ -134,6 +152,36 @@ export default function CalendarScreen() {
   }), [theme])
 
   const holiday = holidayList.find(h => h.date === selectedDay)
+  const absence = absences[selectedDay] ? ABSENCE_TYPES[absences[selectedDay]] : null
+
+  const balance = useMemo(
+    () => vacationBalance(absences, visibleMonth.getFullYear(), settings, holidays),
+    [absences, visibleMonth, settings, holidays]
+  )
+
+  // Ausencias: del día seleccionado hasta `to`
+  const absenceDays = absenceForm ? daysInRange(selectedDay, absenceForm.to) : []
+  const absenceSpan = absenceDays.length
+  const vacationCount = absenceForm?.type === 'vacation'
+    ? countVacationDays(absenceDays, vacationConfig(settings).mode, holidays)
+    : 0
+  const openAbsence = () => setAbsenceForm({ type: absences[selectedDay] || 'vacation', to: selectedDay })
+  const moveAbsenceEnd = delta => setAbsenceForm(f => {
+    const to = format(addDays(parseISO(f.to), delta), 'yyyy-MM-dd')
+    const span = differenceInCalendarDays(parseISO(to), parseISO(selectedDay))
+    return span < 0 || span > 59 ? f : { ...f, to }
+  })
+  const saveAbsence = () => {
+    markAbsence(absenceDays, absenceForm.type)
+    const label = ABSENCE_TYPES[absenceForm.type].label
+    setSnack(absenceSpan > 1 ? `${label}: ${absenceSpan} días marcados` : `Día marcado: ${label.toLowerCase()}`)
+    setAbsenceForm(null)
+  }
+  const removeAbsence = () => {
+    clearAbsence([selectedDay])
+    setAbsenceForm(null)
+    setSnack('Marca quitada')
+  }
 
   const lastJobId = useMemo(() => {
     const last = [...entries].sort((a, b) => parseISO(b.start) - parseISO(a.start))[0]
@@ -258,7 +306,38 @@ export default function CalendarScreen() {
             onDayPress={day => setSelectedDay(day.dateString)}
             onMonthChange={m => setVisibleMonth(startOfMonth(parseISO(m.dateString)))}
           />
+          <View style={styles.legend}>
+            {ABSENCE_KEYS.map(k => (
+              <View key={k} style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: ABSENCE_TYPES[k].color }]} />
+                <Text style={styles.legendText}>{ABSENCE_TYPES[k].label}</Text>
+              </View>
+            ))}
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: theme.colors.holiday }]} />
+              <Text style={styles.legendText}>Festivo</Text>
+            </View>
+          </View>
         </View>
+
+        <TouchableRipple testID="vacation-balance" style={styles.balance} borderless
+          accessibilityLabel="Ajustar días de vacaciones"
+          onPress={() => setVacationForm({ allowance: String(balance.allowance), mode: balance.mode })}>
+          <View style={styles.balanceRow}>
+            <MaterialCommunityIcons name="beach" size={22} color={ABSENCE_TYPES.vacation.color} />
+            <View style={styles.balanceBody}>
+              <Text style={styles.balanceTitle}>
+                {balance.remaining >= 0
+                  ? `Te quedan ${balance.remaining} días de vacaciones`
+                  : `Te has pasado ${-balance.remaining} días de vacaciones`}
+              </Text>
+              <Text style={styles.balanceMeta}>
+                {balance.year}: {balance.used} de {balance.allowance} días {balance.mode === 'natural' ? 'naturales' : 'laborables'} usados
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.colors.muted} />
+          </View>
+        </TouchableRipple>
 
         <View style={styles.dayHeader}>
           <Text style={styles.dayTitle}>
@@ -273,6 +352,13 @@ export default function CalendarScreen() {
           <View style={styles.holiday}>
             <MaterialCommunityIcons name="party-popper" size={16} color={theme.colors.holiday} />
             <Text style={styles.holidayText} testID="holiday-label">Festivo {holiday.kind}: {holiday.name}</Text>
+          </View>
+        )}
+
+        {absence && (
+          <View style={styles.holiday} testID="absence-label">
+            <MaterialCommunityIcons name={absence.icon} size={16} color={absence.color} />
+            <Text style={[styles.holidayText, { color: absence.color }]}>{absence.label}</Text>
           </View>
         )}
 
@@ -306,6 +392,9 @@ export default function CalendarScreen() {
         <Button mode="contained" icon="plus" onPress={openNew} style={styles.addBtn}
           contentStyle={styles.addBtnContent} labelStyle={styles.addBtnLabel}>
           Añadir turno
+        </Button>
+        <Button mode="outlined" icon="calendar-remove-outline" onPress={openAbsence} style={styles.absenceBtn}>
+          {absence ? 'Cambiar o quitar ausencia' : 'Marcar vacaciones, baja o día libre'}
         </Button>
 
         {copied && (
@@ -407,6 +496,80 @@ export default function CalendarScreen() {
           </Dialog.Actions>
         </Dialog>
 
+        {/* Vacaciones, baja o día libre */}
+        <Dialog visible={!!absenceForm} onDismiss={() => setAbsenceForm(null)}>
+          <Dialog.Title>Marcar ausencia</Dialog.Title>
+          <Dialog.Content>
+            <View style={styles.chips}>
+              {ABSENCE_KEYS.map(k => (
+                <Chip key={k} style={styles.chip} showSelectedOverlay
+                  selected={absenceForm?.type === k}
+                  icon={({ size }) => <MaterialCommunityIcons name={ABSENCE_TYPES[k].icon} size={size} color={ABSENCE_TYPES[k].color} />}
+                  accessibilityLabel={ABSENCE_TYPES[k].label}
+                  onPress={() => setAbsenceForm(f => ({ ...f, type: k }))}>
+                  {ABSENCE_TYPES[k].label}
+                </Chip>
+              ))}
+            </View>
+            <Text style={styles.fieldLabel}>
+              Desde el {absenceForm && format(parseISO(selectedDay), "EEEE d 'de' MMMM", { locale: es })}
+            </Text>
+            <View style={styles.stepper}>
+              <IconButton icon="minus" mode="outlined" accessibilityLabel="Un día menos" onPress={() => moveAbsenceEnd(-1)} />
+              <Text style={styles.stepperText} testID="absence-end">
+                hasta el {absenceForm && format(parseISO(absenceForm.to), 'EEE d MMM', { locale: es })}
+              </Text>
+              <IconButton icon="plus" mode="outlined" accessibilityLabel="Un día más" onPress={() => moveAbsenceEnd(1)} />
+            </View>
+            <HelperText type="info" visible>
+              {absenceSpan === 1 ? '1 día' : `${absenceSpan} días`}
+              {absenceForm?.type === 'vacation' && vacationConfig(settings).mode === 'working'
+                ? ` · ${vacationCount} laborables descontados del saldo` : ''}
+            </HelperText>
+          </Dialog.Content>
+          <Dialog.Actions>
+            {!!absences[selectedDay] && <Button textColor={theme.colors.error} onPress={removeAbsence}>Quitar</Button>}
+            <Button onPress={() => setAbsenceForm(null)}>Cancelar</Button>
+            <Button onPress={saveAbsence}>Guardar</Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        {/* Días de vacaciones al año */}
+        <Dialog visible={!!vacationForm} onDismiss={() => setVacationForm(null)}>
+          <Dialog.Title>Vacaciones al año</Dialog.Title>
+          <Dialog.Content>
+            <SegmentedButtons
+              value={vacationForm?.mode || 'working'}
+              onValueChange={mode => setVacationForm(f => ({
+                ...f, mode,
+                allowance: f.allowance === '22' && mode === 'natural' ? '30' : f.allowance === '30' && mode === 'working' ? '22' : f.allowance
+              }))}
+              buttons={[{ value: 'working', label: 'Laborables' }, { value: 'natural', label: 'Naturales' }]}
+              style={styles.segmented}
+            />
+            <TextInput
+              mode="outlined"
+              label="Días de vacaciones al año"
+              accessibilityLabel="Días de vacaciones al año"
+              keyboardType="number-pad"
+              value={vacationForm?.allowance || ''}
+              onChangeText={t => setVacationForm(f => ({ ...f, allowance: t.replace(/[^0-9]/g, '').slice(0, 3) }))}
+            />
+            <HelperText type="info" visible>
+              {vacationForm?.mode === 'natural'
+                ? 'Cuentan todos los días marcados (lo habitual son 30 al año).'
+                : 'No cuentan sábados, domingos ni festivos (lo habitual son 22 al año).'}
+            </HelperText>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setVacationForm(null)}>Cancelar</Button>
+            <Button onPress={() => {
+              setVacationConfig({ allowance: Number(vacationForm.allowance) || 0, mode: vacationForm.mode })
+              setVacationForm(null)
+            }}>Guardar</Button>
+          </Dialog.Actions>
+        </Dialog>
+
         {/* Confirmación de borrado */}
         <Dialog visible={!!toDelete} onDismiss={() => setToDelete(null)}>
           <Dialog.Title>Eliminar turno</Dialog.Title>
@@ -454,7 +617,17 @@ const useStyles = makeStyles(t => ({
   heroUnit:     { fontFamily: font.medium, fontSize: 15, color: t.dark ? t.colors.onPrimaryContainer : '#FFFFFF' },
   heroCaption:  { fontFamily: font.regular, fontSize: 12, color: t.dark ? t.colors.onPrimaryContainer : '#C7D2FE', marginTop: 2 },
 
-  calendarCard: { ...cardStyle(t), padding: 6, overflow: 'hidden', marginBottom: 20 },
+  calendarCard: { ...cardStyle(t), padding: 6, overflow: 'hidden', marginBottom: 12 },
+  legend:       { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 8, paddingBottom: 8 },
+  legendItem:   { flexDirection: 'row', alignItems: 'center', marginHorizontal: 6, marginTop: 4 },
+  legendDot:    { width: 8, height: 8, borderRadius: 4, marginRight: 5 },
+  legendText:   { fontFamily: font.regular, fontSize: 12, color: t.colors.muted },
+
+  balance:      { ...cardStyle(t), marginBottom: 20 },
+  balanceRow:   { flexDirection: 'row', alignItems: 'center', padding: 14 },
+  balanceBody:  { flex: 1, marginLeft: 12 },
+  balanceTitle: { fontFamily: font.semibold, fontSize: 15, color: t.colors.onSurface },
+  balanceMeta:  { fontFamily: font.regular, fontSize: 13, color: t.colors.muted, marginTop: 2 },
 
   dayHeader:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   dayTitle:     { fontFamily: font.semibold, fontSize: 17, color: t.colors.onSurface },
@@ -475,6 +648,10 @@ const useStyles = makeStyles(t => ({
   addBtn:       { marginTop: 6, borderRadius: 14 },
   addBtnContent:{ height: 50 },
   addBtnLabel:  { fontFamily: font.semibold, fontSize: 15 },
+  absenceBtn:   { marginTop: 8, borderRadius: 14 },
+  segmented:    { marginBottom: 14 },
+  stepper:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  stepperText:  { fontFamily: font.semibold, fontSize: 15, color: t.colors.onSurface, flex: 1, textAlign: 'center' },
   pasteRow:     { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
   pasteBtn:     { flex: 1, borderRadius: 14 },
   fieldLabel:   { marginBottom: 8, fontFamily: font.medium },
