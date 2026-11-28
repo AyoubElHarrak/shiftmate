@@ -56,6 +56,7 @@ import { weekText, shareText } from '../utils/shareWeek'
 import { useT, getLanguage, dec, moneyNum, capitalize, dayLong, dayShort, monthYear } from '../i18n'
 import ClockReminder from '../components/ClockReminder'
 import { warningText } from '../components/WorkLimitsCard'
+import ShiftSwaps from '../components/ShiftSwaps'
 import { dayWarnings } from '../utils/workLimits'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
@@ -564,6 +565,8 @@ export default function CalendarScreen() {
         <Button mode="outlined" icon="calendar-sync" onPress={openRoster} style={styles.absenceBtn}>
           {t('Cuadrante rotativo desde este día')}
         </Button>
+
+        <ShiftSwaps day={selectedDay} />
 
         {copied && (
           <View style={styles.pasteRow}>
