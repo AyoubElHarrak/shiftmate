@@ -15,7 +15,8 @@ import {
   Portal,
   Chip,
   HelperText,
-  Snackbar
+  Snackbar,
+  TextInput
 } from 'react-native-paper'
 import { TimePickerModal } from 'react-native-paper-dates'
 import { useRoute, useNavigation } from '@react-navigation/native'
@@ -28,7 +29,8 @@ import {
   findOverlap,
   shiftHours,
   shiftLabel,
-  jobForShift
+  jobForShift,
+  frequentShifts
 } from '../utils/shifts'
 
 // Configuración locale español
@@ -64,6 +66,7 @@ export default function CalendarScreen() {
   const [picker, setPicker]     = useState(null) // 'from' | 'to' | null
   const [formError, setFormError] = useState('')
   const [toDelete, setToDelete] = useState(null)
+  const [copied, setCopied]     = useState(null) // turno copiado para pegar en otro día
 
   // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
@@ -92,9 +95,11 @@ export default function CalendarScreen() {
     return last?.jobId && jobs.some(j => j.id === last.jobId) ? last.jobId : jobs[0]?.id
   }, [entries, jobs])
 
+  const frequent = useMemo(() => frequentShifts(entries), [entries])
+
   const openNew = () => {
     setFormError('')
-    setForm({ jobId: lastJobId, from: null, to: null })
+    setForm({ jobId: lastJobId, from: null, to: null, note: '', breakMinutes: '' })
   }
 
   const openEdit = shift => {
@@ -103,7 +108,9 @@ export default function CalendarScreen() {
       id:    shift.id,
       jobId: jobForShift(shift, jobs)?.id,
       from:  hmFromIso(shift.start),
-      to:    hmFromIso(shift.end)
+      to:    hmFromIso(shift.end),
+      note:  shift.note || '',
+      breakMinutes: shift.breakMinutes ? String(shift.breakMinutes) : ''
     })
   }
 
@@ -116,10 +123,21 @@ export default function CalendarScreen() {
       setFormError('La entrada y la salida no pueden ser a la misma hora.')
       return
     }
+    const brk = form.breakMinutes === '' ? 0 : Number(form.breakMinutes)
+    if (!Number.isInteger(brk) || brk < 0) {
+      setFormError('El descanso tiene que ser un número entero de minutos.')
+      return
+    }
     const shift = {
       ...(form.id ? entries.find(e => e.id === form.id) : {}),
       ...buildShift(selectedDay, form.from, form.to),
-      jobId: form.jobId || null
+      jobId: form.jobId || null,
+      note:  form.note?.trim() || undefined,
+      breakMinutes: brk || undefined
+    }
+    if (brk && shiftHours({ ...shift, breakMinutes: 0 }) * 60 <= brk) {
+      setFormError('El descanso no puede durar más que el turno.')
+      return
     }
     const clash = findOverlap(shift, entries)
     if (clash) {
@@ -130,6 +148,23 @@ export default function CalendarScreen() {
     else addEntry(shift)
     setForm(null)
     setSnack(form.id ? 'Turno actualizado' : 'Turno guardado')
+  }
+
+  const copyShift = shift => {
+    setCopied(shift)
+    setSnack('Turno copiado: elige otro día y pulsa «Pegar»')
+  }
+
+  const pasteShift = () => {
+    const { id, start, end, ...rest } = copied
+    const shift = { ...rest, ...buildShift(selectedDay, hmFromIso(start), hmFromIso(end)) }
+    const clash = findOverlap(shift, entries)
+    if (clash) {
+      setSnack(`No se puede pegar: se solapa con ${shiftLabel(clash)}`)
+      return
+    }
+    addEntry(shift)
+    setSnack('Turno pegado')
   }
 
   const confirmDelete = () => {
@@ -172,10 +207,13 @@ export default function CalendarScreen() {
             testID="shift-item"
             style={styles.shift}
             title={shiftLabel(shift)}
-            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h`}
+            titleNumberOfLines={2}
+            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h${shift.breakMinutes ? ` (descanso ${shift.breakMinutes} min)` : ''}${shift.note ? `\n${shift.note}` : ''}`}
+            descriptionNumberOfLines={3}
             left={props => <List.Icon {...props} icon="clock-outline" />}
             right={() => (
               <View style={styles.actions}>
+                <IconButton icon="content-copy" accessibilityLabel="Copiar turno" onPress={() => copyShift(shift)} />
                 <IconButton icon="pencil" accessibilityLabel="Editar turno" onPress={() => openEdit(shift)} />
                 <IconButton icon="delete" accessibilityLabel="Eliminar turno" onPress={() => setToDelete(shift)} />
               </View>
@@ -187,6 +225,15 @@ export default function CalendarScreen() {
         <Button mode="contained" icon="plus" onPress={openNew} style={styles.addBtn}>
           Añadir turno
         </Button>
+
+        {copied && (
+          <View style={styles.pasteRow}>
+            <Button mode="outlined" icon="content-paste" onPress={pasteShift} style={styles.pasteBtn}>
+              Pegar {shiftLabel(copied)}
+            </Button>
+            <IconButton icon="close" accessibilityLabel="Olvidar turno copiado" onPress={() => setCopied(null)} />
+          </View>
+        )}
 
         {jobs.length === 0 && (
           <Button mode="text" onPress={() => navigation.navigate('Configurar')}>
@@ -200,6 +247,28 @@ export default function CalendarScreen() {
         <Dialog visible={!!form && !picker} onDismiss={() => setForm(null)}>
           <Dialog.Title>{form?.id ? 'Editar turno' : 'Nuevo turno'}</Dialog.Title>
           <Dialog.Content>
+            {!form?.id && frequent.length > 0 && (
+              <>
+                <Text style={styles.fieldLabel}>Frecuentes</Text>
+                <View style={styles.chips}>
+                  {frequent.map((f, i) => {
+                    const name = jobs.find(j => j.id === f.jobId)?.name
+                    const label = `${hmLabel(f.from)}–${hmLabel(f.to)}${name && jobs.length > 1 ? ` · ${name}` : ''}`
+                    return (
+                      <Chip key={i} icon="history" compact style={styles.chip}
+                        accessibilityLabel={`Frecuente: ${label}`}
+                        onPress={() => {
+                          setFormError('')
+                          setForm(fm => ({ ...fm, from: f.from, to: f.to,
+                            jobId: jobs.some(j => j.id === f.jobId) ? f.jobId : fm.jobId }))
+                        }}>
+                        {label}
+                      </Chip>
+                    )
+                  })}
+                </View>
+              </>
+            )}
             {jobs.length > 0 && (
               <>
                 <Text style={styles.fieldLabel}>Perfil de trabajo</Text>
@@ -229,6 +298,24 @@ export default function CalendarScreen() {
               (form.to.hours * 60 + form.to.minutes) < (form.from.hours * 60 + form.from.minutes) && (
               <HelperText type="info" visible>La salida es al día siguiente.</HelperText>
             )}
+            <TextInput
+              mode="outlined"
+              label="Descanso no retribuido (min)"
+              accessibilityLabel="Descanso en minutos"
+              keyboardType="number-pad"
+              value={form?.breakMinutes || ''}
+              onChangeText={t => setForm(f => ({ ...f, breakMinutes: t.replace(/[^0-9]/g, '').slice(0, 4) }))}
+              style={styles.note}
+            />
+            <TextInput
+              mode="outlined"
+              label="Nota (opcional)"
+              accessibilityLabel="Nota del turno"
+              value={form?.note || ''}
+              onChangeText={note => setForm(f => ({ ...f, note }))}
+              maxLength={200}
+              style={styles.note}
+            />
             {!!formError && <HelperText type="error" visible>{formError}</HelperText>}
           </Dialog.Content>
           <Dialog.Actions>
@@ -284,8 +371,11 @@ const styles = StyleSheet.create({
   shift:      { backgroundColor: '#fff', borderRadius: 8, marginBottom: 8 },
   actions:    { flexDirection: 'row', alignItems: 'center' },
   addBtn:     { marginTop: 8 },
+  pasteRow:   { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  pasteBtn:   { flex: 1 },
   fieldLabel: { marginBottom: 8, fontWeight: '500' },
   chips:      { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
   chip:       { marginRight: 8, marginBottom: 8 },
-  timeBtn:    { marginBottom: 8 }
+  timeBtn:    { marginBottom: 8 },
+  note:       { marginTop: 4 }
 })

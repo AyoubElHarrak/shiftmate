@@ -78,3 +78,62 @@ describe('calcPayroll', () => {
     expect(total.net).toBe(0)
   })
 })
+
+describe('horas extra semanales', () => {
+  const { overtimeHours } = require('../payroll')
+  const job = { id: 'o', hourlyRate: 10, weeklyHoursLimit: 40, overtimeRate: 5 }
+  // 6 días de 8 h (lunes a sábado) = 48 h → 8 h extra
+  const week = ['2025-03-03', '2025-03-04', '2025-03-05', '2025-03-06', '2025-03-07', '2025-03-08']
+    .map(d => shift(d, 8, 16, 'o'))
+
+  test('cuenta las horas que pasan de la jornada en cada semana', () => {
+    expect(overtimeHours(week, 40)).toBe(8)
+    // la semana siguiente con 30 h no compensa la anterior
+    const next = ['2025-03-10', '2025-03-11', '2025-03-12'].map(d => shift(d, 6, 16, 'o'))
+    expect(overtimeHours([...week, ...next], 40)).toBe(8)
+  })
+
+  test('sin jornada configurada no hay horas extra', () => {
+    expect(overtimeHours(week, '')).toBe(0)
+  })
+
+  test('se pagan con el plus además del salario base', () => {
+    const r = calcJobPayroll(week, job, [])
+    expect(r.hours.overtime).toBe(8)
+    expect(r.pay.overtime).toBe(40)
+    expect(r.pay.total).toBe(480 + 40)
+    expect(r.gross).toBe(520)
+  })
+
+  test('los descansos cuentan para el límite', () => {
+    const withBreaks = week.map(e => ({ ...e, breakMinutes: 60 })) // 6 × 7 h = 42 h
+    expect(overtimeHours(withBreaks, 40)).toBe(2)
+  })
+})
+
+test('calcYear: meses con sus importes fijos y total del año', () => {
+  const { calcYear } = require('../payroll')
+  const entries = [
+    shift('2025-01-10', 8, 16, 'h'),
+    shift('2025-03-03', 8, 16, 'h'),
+    shift('2025-03-04', 8, 12, 'b'),
+    shift('2024-12-31', 8, 16, 'h') // otro año
+  ]
+  const y = calcYear(entries, [hospital, bar], [], 2025)
+  expect(y.months.map(m => m.label).join('')).toBe('EFMAMJJASOND')
+  expect(y.months.map(m => m.hours)).toEqual([8, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  // Hospital: 80 € + 100 extra por mes con turnos (enero y marzo); Bar 38 €
+  expect(y.total.gross).toBe(180 + 180 + 38)
+  expect(y.total.hours.total).toBe(20)
+  expect(y.total.net).toBe(y.months.reduce((s, m) => s + m.net, 0))
+})
+
+test('goalProgress', () => {
+  const { goalProgress } = require('../payroll')
+  const total = { net: 750, hours: { total: 60 } }
+  expect(goalProgress({ type: 'hours', value: 120 }, total)).toEqual({ type: 'hours', current: 60, target: 120, ratio: 0.5, remaining: 60 })
+  expect(goalProgress({ type: 'net', value: '1000' }, total)).toMatchObject({ current: 750, ratio: 0.75, remaining: 250 })
+  expect(goalProgress({ type: 'net', value: 500 }, total)).toMatchObject({ ratio: 1, remaining: 0 })
+  expect(goalProgress(null, total)).toBeNull()
+  expect(goalProgress({ type: 'hours', value: 0 }, total)).toBeNull()
+})

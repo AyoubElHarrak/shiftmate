@@ -70,6 +70,24 @@ export function splitShiftMinutes(start, end, holidays = []) {
   return { totalMins, normalMins, nightMins, holidayMins }
 }
 
+/**
+ * Minutos pagados de un turno: como splitShiftMinutes, pero restando el
+ * descanso no retribuido (entry.breakMinutes) de forma proporcional entre
+ * horas normales, nocturnas y festivas.
+ */
+export function paidShiftMinutes(entry, holidays = []) {
+  const m = splitShiftMinutes(entry.start, entry.end, holidays)
+  const brk = Math.min(Math.max(0, Number(entry.breakMinutes) || 0), m.totalMins)
+  if (!brk || !m.totalMins) return m
+  const f = (m.totalMins - brk) / m.totalMins
+  return {
+    totalMins:   m.totalMins - brk,
+    normalMins:  m.normalMins * f,
+    nightMins:   m.nightMins * f,
+    holidayMins: m.holidayMins * f
+  }
+}
+
 const round2 = n => Math.round(n * 100) / 100
 const num    = v => {
   const n = parseFloat(String(v ?? '').replace(',', '.'))
@@ -86,7 +104,7 @@ export function calcSummary(entries = [], config = {}, holidays = []) {
   let total = 0, normal = 0, night = 0, holiday = 0
   for (const e of Array.isArray(entries) ? entries : []) {
     if (!e || !e.start || !e.end) continue
-    const m = splitShiftMinutes(e.start, e.end, holidays)
+    const m = paidShiftMinutes(e, holidays)
     total   += m.totalMins
     normal  += m.normalMins
     night   += m.nightMins

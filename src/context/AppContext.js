@@ -112,6 +112,7 @@ export function AppProvider({ children }) {
   const holidays = useMemo(() => holidayList.map(h => h.date), [holidayList])
 
   const setRegion = region => setSettings(s => ({ ...s, region }))
+  const setMonthlyGoal = monthlyGoal => setSettings(s => ({ ...s, monthlyGoal }))
   const addCustomHoliday = h => setSettings(s => ({
     ...s,
     customHolidays: [...s.customHolidays.filter(x => x.date !== h.date), h]
@@ -140,6 +141,13 @@ export function AppProvider({ children }) {
     return result
   }
 
+  // Restaurar una copia de seguridad (sustituye turnos, perfiles y ajustes)
+  const restoreBackup = ({ entries: e, jobs: j, settings: st }) => {
+    setEntries(e)
+    setJobs(j)
+    setSettings(prev => ({ ...prev, region: null, customHolidays: [], monthlyGoal: null, ...st }))
+  }
+
   // Funciones para trabajos
   const addJob    = job => setJobs(prev => [...prev, job])
   const updateJob = job => setJobs(prev => prev.map(j => j.id === job.id ? job : j))
@@ -154,6 +162,7 @@ export function AppProvider({ children }) {
       holidayList,
       settings,
       setRegion,
+      setMonthlyGoal,
       addCustomHoliday,
       removeCustomHoliday,
       activeShift,
@@ -165,7 +174,8 @@ export function AppProvider({ children }) {
       deleteEntry,
       addJob,
       updateJob,
-      deleteJob
+      deleteJob,
+      restoreBackup
     }}>
       {children}
     </AppContext.Provider>

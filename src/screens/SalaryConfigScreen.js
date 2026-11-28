@@ -17,6 +17,7 @@ import { Formik, FieldArray } from 'formik'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
 import HolidaySettings from '../components/HolidaySettings'
+import BackupSettings from '../components/BackupSettings'
 import { jobForShift } from '../utils/shifts'
 
 // Normaliza decimales: acepta coma o punto, hasta 2 decimales
@@ -30,6 +31,8 @@ const FIELD_LABELS = {
   hourlyRate:              'Salario base (€/h)',
   extraNightRate:          'Plus nocturnidad (€/h)',
   extraHolidayRate:        'Plus festivos (€/h)',
+  weeklyHoursLimit:        'Jornada semanal (h) para horas extra',
+  overtimeRate:            'Plus horas extra (€/h)',
   irpfReduction:           'Retención IRPF (%)',
   socialSecurityReduction: 'Seguridad Social (%)'
 }
@@ -40,6 +43,8 @@ const JobSchema = Yup.object().shape({
   hourlyRate: Yup.number().min(0, 'No negativo').notRequired(),
   extraNightRate:         Yup.number().min(0, 'No negativo').notRequired(),
   extraHolidayRate:       Yup.number().min(0, 'No negativo').notRequired(),
+  weeklyHoursLimit:       Yup.number().min(0, 'No negativo').max(168, 'Máximo 168 h').notRequired(),
+  overtimeRate:           Yup.number().min(0, 'No negativo').notRequired(),
   irpfReduction:          Yup.number().min(0, 'No negativo').max(100, 'Hasta 100%').notRequired(),
   socialSecurityReduction:Yup.number().min(0, 'No negativo').max(100, 'Hasta 100%').notRequired(),
   earningsExtras:  Yup.array().of(
@@ -78,6 +83,8 @@ export default function SalaryConfigScreen() {
     hourlyRate:              currentJob?.hourlyRate?.toString() || '',
     extraNightRate:          currentJob?.extraNightRate?.toString() || '',
     extraHolidayRate:        currentJob?.extraHolidayRate?.toString() || '',
+    weeklyHoursLimit:        currentJob?.weeklyHoursLimit ? currentJob.weeklyHoursLimit.toString() : '',
+    overtimeRate:            currentJob?.overtimeRate ? currentJob.overtimeRate.toString() : '',
     irpfReduction:           currentJob?.irpfReduction?.toString() || '',
     socialSecurityReduction: currentJob?.socialSecurityReduction?.toString() || '',
     earningsExtras:          currentJob?.earningsExtras || [],
@@ -134,6 +141,8 @@ export default function SalaryConfigScreen() {
             hourlyRate:               parseFloat(values.hourlyRate || 0),
             extraNightRate:           parseFloat(values.extraNightRate || 0),
             extraHolidayRate:         parseFloat(values.extraHolidayRate || 0),
+            weeklyHoursLimit:         parseFloat(values.weeklyHoursLimit || 0),
+            overtimeRate:             parseFloat(values.overtimeRate || 0),
             irpfReduction:            parseFloat(values.irpfReduction || 0),
             socialSecurityReduction:  parseFloat(values.socialSecurityReduction || 0),
             earningsExtras:           values.earningsExtras,
@@ -170,7 +179,7 @@ export default function SalaryConfigScreen() {
 
             {/* BLOQUE 1: REMUNERACIONES */}
             <Text style={styles.blockTitle}>1. Remuneraciones</Text>
-            {['hourlyRate', 'extraNightRate', 'extraHolidayRate'].map(field => (
+            {['hourlyRate', 'extraNightRate', 'extraHolidayRate', 'weeklyHoursLimit', 'overtimeRate'].map(field => (
               <React.Fragment key={field}>
                 <TextInput
                   label={FIELD_LABELS[field]}
@@ -337,6 +346,7 @@ export default function SalaryConfigScreen() {
       </Formik>
 
       <HolidaySettings />
+      <BackupSettings />
       <Portal>
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
           <Dialog.Title>Eliminar perfil</Dialog.Title>

@@ -1,0 +1,58 @@
+// src/utils/backup.js
+//
+// Copia de seguridad en JSON de todos los datos de la app: turnos,
+// perfiles y ajustes (comunidad, festivos locales, objetivo…). Los
+// festivos descargados no se incluyen: se vuelven a descargar.
+
+import { migrateEntries } from '../context/AppContext'
+
+export const BACKUP_APP = 'shiftmate'
+export const BACKUP_VERSION = 1
+
+export function buildBackup({ entries = [], jobs = [], settings = {} }, now = new Date()) {
+  return JSON.stringify({
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exportedAt: now.toISOString(),
+    entries,
+    jobs,
+    settings
+  }, null, 2)
+}
+
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
+const isIso = v => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+
+/**
+ * Lee y valida una copia. No lanza errores.
+ * @returns {{ ok: true, data: { entries, jobs, settings, exportedAt } } | { ok: false, error: string }}
+ */
+export function parseBackup(text) {
+  let raw
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { ok: false, error: 'El archivo no es una copia válida (JSON incorrecto).' }
+  }
+  if (!isObj(raw) || raw.app !== BACKUP_APP) {
+    return { ok: false, error: 'El archivo no es una copia de ShiftMate.' }
+  }
+  if (typeof raw.version !== 'number' || raw.version > BACKUP_VERSION) {
+    return { ok: false, error: 'La copia es de una versión más nueva de la app. Actualiza ShiftMate.' }
+  }
+  if (!Array.isArray(raw.entries) || !Array.isArray(raw.jobs)) {
+    return { ok: false, error: 'A la copia le faltan los turnos o los perfiles.' }
+  }
+
+  const entries = migrateEntries(raw.entries.filter(e => isObj(e) && isIso(e.start) && isIso(e.end)))
+  const jobs = raw.jobs.filter(j => isObj(j) && typeof j.id === 'string' && j.id)
+  const s = isObj(raw.settings) ? raw.settings : {}
+  const settings = {
+    region: typeof s.region === 'string' ? s.region : null,
+    customHolidays: Array.isArray(s.customHolidays)
+      ? s.customHolidays.filter(h => isObj(h) && /^\d{4}-\d{2}-\d{2}$/.test(h.date))
+      : [],
+    ...(isObj(s.monthlyGoal) ? { monthlyGoal: s.monthlyGoal } : {})
+  }
+  return { ok: true, data: { entries, jobs, settings, exportedAt: raw.exportedAt || null } }
+}
