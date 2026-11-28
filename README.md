@@ -6,14 +6,19 @@
 
 - **Fichar en tiempo real**: «Fichar entrada» y «Fichar salida», con contador en vivo. El fichaje en curso se conserva aunque cierres la app.
 - **Calendario de turnos**: varios turnos por día, cada uno con su perfil de trabajo, descanso no retribuido y nota. Añadir, editar y borrar, con aviso de solapes. Los turnos que más repites aparecen como atajos, y un turno se puede copiar y pegar en otros días.
-- **Perfiles de trabajo**: salario base por hora, plus de nocturnidad y de festivos (€/h), IRPF y Seguridad Social (%), conceptos extra (€/mes), otras deducciones (%), otros conceptos no tributables (€/mes), y jornada semanal con plus de horas extra.
+- **Turnos planificados**: apunta tu cuadrante antes de trabajarlo y la app te dice lo que vas a cobrar en el mes (previsión). No cuentan en la nómina hasta que los confirmas; si fichas a esa hora, el fichaje sustituye al planificado.
+- **Cuadrantes rotativos**: forma tu rotación (mañana, tarde, noche, libre…) y la app rellena las semanas que elijas con turnos planificados, respetando vacaciones, bajas y turnos ya apuntados.
+- **Aviso para fichar**: con los turnos planificados, un aviso dentro de la app antes de entrar y si se te olvida fichar la salida (solo con la app abierta, sin notificaciones).
+- **Perfiles de trabajo** (pestaña Perfil): salario base por hora, plus de nocturnidad y de festivos (€/h), IRPF y Seguridad Social (%), conceptos extra (€/mes), otras deducciones (%), otros conceptos no tributables (€/mes), jornada semanal con plus de horas extra, jornada de contrato y pagas extra (en su mes o prorrateadas).
 - **Vacaciones, bajas y días libres**: se marcan en el calendario (uno o varios días seguidos), con el saldo de vacaciones del año en días laborables o naturales.
 - **Festivos**: nacionales y autonómicos descargados automáticamente, y locales añadidos a mano.
-- **Resumen**: gráficas semanal, mensual y anual, filtro por perfil, nómina estimada del mes (bruto, deducciones y neto), totales del año y objetivo mensual de horas o de neto.
+- **Jornada y bolsa de horas**: con la jornada de contrato del perfil, el resumen muestra las horas de más (complementarias) o de menos de cada mes y la bolsa de horas del año.
+- **Resumen**: gráficas semanal, mensual y anual (horas y neto mes a mes, y de dónde sale el bruto: sueldo base, pluses y pagas), filtro por perfil, nómina estimada del mes (bruto, deducciones y neto), totales del año y objetivo mensual de horas o de neto.
 - **Nómina real**: apunta lo que cobraste cada mes (neto y, si quieres, bruto) y la app te dice si coincide con la estimación o cuánto te falta o te sobra, y si la diferencia está en el bruto o en las deducciones.
 - **PDF del mes**: resumen con los turnos, la nómina estimada, la nómina real y las ausencias, para guardar o compartir (también en la web).
 - **Exportar CSV** de la semana, del mes o del año, listo para Excel en español.
 - **Copia de seguridad**: exportar todos los datos a un archivo JSON e importarlos de nuevo (en Configurar).
+- **Idiomas**: español, inglés y catalán (en Configurar; por defecto, el del teléfono).
 
 ## 🧮 Cómo se calcula
 
@@ -21,7 +26,9 @@
 - Un turno que termina antes de empezar (p. ej. 22:00–06:00) acaba al día siguiente, y cuenta en el día en que empieza.
 - **Bruto** = horas × salario base + horas nocturnas × plus nocturnidad + horas festivas × plus festivos + conceptos extra.
 - **Neto** = bruto − (IRPF + SS + otras deducciones) % del bruto + otros conceptos.
-- Los importes mensuales fijos (conceptos extra y otros conceptos) solo se suman en el resumen del mes y a los perfiles con algún turno ese mes.
+- **Pagas extra**: con 1, 2, 3 o 4 pagas al año (2 = junio y diciembre). En su mes se suma el importe entero al bruto de ese mes; prorrateadas, cada mes se suma pagas × importe / 12. Tributan como el resto del bruto.
+- **Bolsa de horas**: la jornada de contrato se reparte de lunes a viernes (jornada / 5 cada día), sin contar festivos ni días marcados como vacaciones, baja o día libre. Diferencia = horas trabajadas − horas que tocaban, acumulada desde el primer turno del año.
+- Los importes mensuales fijos (conceptos extra, pagas extra y otros conceptos) solo se suman en el resumen del mes y a los perfiles con algún turno ese mes.
 - Los turnos sin perfil usan el primer perfil.
 - **Horas extra**: si el perfil tiene jornada semanal, las horas que la superan en cada semana (lunes–domingo) cobran además el plus de horas extra. En el resumen mensual, una semana partida entre dos meses se evalúa por partes.
 - Los **descansos no retribuidos** de un turno se restan de sus horas, en proporción entre normales, nocturnas y festivas.
@@ -90,8 +97,9 @@ Los tests cubren el cálculo de horas y nómina, los turnos, los festivos, el CS
 ```
 src/
   context/AppContext.js     datos de la app (turnos, perfiles, festivos, ajustes) y guardado
-  screens/                  Calendario, Fichar, Resumen, Configurar, bienvenida
-  components/               gráfica de horas, ajustes de festivos y copia de seguridad
+  screens/                  Calendario, Fichar, Resumen, Perfil, Configurar, bienvenida
+  components/               gráficas, aviso para fichar y ajustes (idioma, festivos, vacaciones, avisos, copia)
+  i18n/                     idiomas: t('texto en español'), traducciones en en.js y ca.js
   utils/
     calculations.js         horas normales / nocturnas / festivas
     payroll.js              bruto, deducciones y neto por perfil
@@ -100,6 +108,10 @@ src/
     holidays.js             festivos (API y selección por comunidad)
     export.js               CSV
     backup.js               copia de seguridad (JSON)
+    planned.js              turnos planificados y previsión del mes
+    rosters.js              cuadrantes rotativos
+    hoursBank.js            jornada de contrato y bolsa de horas
+    reminders.js            aviso para fichar
 ```
 
 ## 📄 Licencia
