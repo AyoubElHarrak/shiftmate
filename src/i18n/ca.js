@@ -419,4 +419,6 @@ export default {
   "Turnos de la semana copiados: pégalos donde quieras": "Torns de la setmana copiats: enganxa-ls on vulguis",
   "No se pudo compartir": "No s’ha pogut compartir",
   "Compartir los turnos de la semana": "Compartir els torns de la setmana",
+  "Busca tu sector o profesión": "Cerca el teu sector o professió",
+  "No hay ningún convenio con «{q}». Elige «Salario mínimo» o configúralo después en Perfil.": "Cap conveni coincideix amb «{q}». Tria «Salari mínim» o configura-ho després a Perfil.",
 }

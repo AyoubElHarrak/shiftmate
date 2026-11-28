@@ -52,3 +52,17 @@ test('un mes normal a jornada completa con el SMI da unos 1.221 € brutos', () 
   expect(r.gross).toBeGreaterThan(1200)
   expect(r.gross).toBeLessThan(1240)
 })
+
+test('el buscador ignora tildes y mayúsculas, y busca por profesión', () => {
+  const { searchConvenios } = require('../convenios')
+  const ids = q => searchConvenios(q).map(c => c.id)
+  expect(ids('')).toHaveLength(CONVENIOS.length)
+  expect(ids('HOSTELERIA')).toEqual(['hosteleria'])
+  expect(ids('camarero')).toEqual(['hosteleria'])
+  expect(ids('vigilante')).toEqual(['seguridad-privada-2026'])
+  expect(ids('  sanidad   privada ')).toEqual(['sanidad-privada'])
+  expect(ids('teleoperación')).toEqual(['contact-center'])
+  expect(ids('astronauta')).toEqual([])
+  // También con el nombre traducido
+  expect(searchConvenios('retail', s => (s === 'Comercio' ? 'Retail' : s)).map(c => c.id)).toContain('comercio')
+})
