@@ -25,7 +25,8 @@ import { saveFileWeb } from '../utils/webFile'
 import HoursBarChart from '../components/HoursBarChart'
 import { AppContext } from '../context/AppContext'
 import { generateCsv, generateYearCsv } from '../utils/export'
-import { calcPayroll, calcYear, goalProgress, NO_JOB } from '../utils/payroll'
+import { calcPayroll, calcYear, goalProgress, grossComposition, NO_JOB } from '../utils/payroll'
+import PayCompositionChart from '../components/PayCompositionChart'
 import { monthComparison, yearComparison } from '../utils/payslips'
 import { buildMonthReport } from '../utils/report'
 import { vacationBalance } from '../utils/absences'
@@ -398,11 +399,32 @@ export default function SummaryScreen() {
       <Text style={styles.section}>Año</Text>
       <HoursBarChart
         testID="year-chart"
-        title={`Año ${year}`}
+        title={`Horas por mes · ${year}`}
         bars={yearData.months}
         onPrev={() => setYear(v => v - 1)}
         onNext={() => setYear(v => v + 1)}
         color={barColor}
+      />
+      <HoursBarChart
+        testID="year-net-chart"
+        title={`Neto por mes · ${year}`}
+        bars={yearData.months}
+        valueKey="net"
+        format={n => (n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')}k` : String(Math.round(n)))}
+        onPrev={() => setYear(v => v - 1)}
+        onNext={() => setYear(v => v + 1)}
+        color={barColor}
+      />
+      <PayCompositionChart
+        testID="year-composition"
+        title={`De dónde sale tu bruto · ${year}`}
+        composition={grossComposition(y)}
+        money={eur}
+        labels={{
+          plusShare: 'del bruto viene de los pluses (nocturnidad, festivos y horas extra)',
+          base: 'Salario base', night: 'Plus nocturnidad', holiday: 'Plus festivos',
+          overtime: 'Horas extra', extras: 'Conceptos extra', extraPay: 'Pagas extra'
+        }}
       />
       <View style={styles.card} testID="year-totals">
         <Row label="Horas" value={hrs(y.hours.total)} />

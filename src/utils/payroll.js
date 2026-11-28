@@ -194,6 +194,8 @@ export function calcYear(entries, jobs = [], holidays = [], year) {
     months: perMonth.map(r => ({ label: r.label, hours: r.hours.total, net: r.net })),
     total: {
       hours:      { total: add(r => r.hours.total), night: add(r => r.hours.night), holiday: add(r => r.hours.holiday), overtime: add(r => r.hours.overtime || 0) },
+      pay:        { base: add(r => r.pay.base), night: add(r => r.pay.night), holiday: add(r => r.pay.holiday), overtime: add(r => r.pay.overtime) },
+      extras:     add(r => r.extras),
       extraPay:   add(r => r.extraPay),
       gross:      add(r => r.gross),
       deductions: { irpf: add(r => r.deductions.irpf), ss: add(r => r.deductions.ss), other: add(r => r.deductions.other), total: add(r => r.deductions.total) },
@@ -220,4 +222,20 @@ export function goalProgress(goal, monthTotal) {
     ratio: Math.min(1, Math.max(0, current / target)),
     remaining: round2(Math.max(0, target - current))
   }
+}
+
+/**
+ * De dónde sale el bruto: sueldo base, cada plus, conceptos extra y pagas
+ * extra, con su parte del total. Solo las partes con importe.
+ * @returns {{ total, parts: Array<{ key, amount, share }>, plusShare }}
+ */
+export function grossComposition(t) {
+  const parts = [
+    ['base', t?.pay?.base], ['night', t?.pay?.night], ['holiday', t?.pay?.holiday],
+    ['overtime', t?.pay?.overtime], ['extras', t?.extras], ['extraPay', t?.extraPay]
+  ].map(([key, v]) => ({ key, amount: round2(v || 0) })).filter(p => p.amount > 0)
+  const total = round2(parts.reduce((s, p) => s + p.amount, 0))
+  const withShare = parts.map(p => ({ ...p, share: total ? p.amount / total : 0 }))
+  const plus = withShare.filter(p => ['night', 'holiday', 'overtime'].includes(p.key)).reduce((s, p) => s + p.amount, 0)
+  return { total, parts: withShare, plusShare: total ? plus / total : 0 }
 }

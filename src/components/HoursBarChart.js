@@ -12,11 +12,11 @@ import { font, cardStyle, makeStyles } from '../theme'
 const MAX_BAR_HEIGHT = 90
 const MIN_BAR_HEIGHT = 3
 
-const fmtHours = h => (h === 0 ? '' : Number.isInteger(h) ? String(h) : h.toFixed(1).replace('.', ','))
+const fmtHours = h => (!h ? '' : Number.isInteger(h) ? String(h) : h.toFixed(1).replace('.', ','))
 
-export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID, color }) {
+export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID, color, format = fmtHours, valueKey = 'hours' }) {
   const styles = useStyles()
-  const max = Math.max(...bars.map(b => b.hours), 1)
+  const max = Math.max(...bars.map(b => b[valueKey]), 1)
 
   const onHandlerStateChange = ({ nativeEvent }) => {
     if (nativeEvent.oldState !== State.ACTIVE) return
@@ -35,13 +35,13 @@ export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID
         <View style={styles.chart}>
           {bars.map((b, i) => (
             <View key={i} style={styles.column}>
-              <Text style={styles.value}>{fmtHours(b.hours)}</Text>
+              <Text style={styles.value}>{b[valueKey] ? format(b[valueKey]) : ''}</Text>
               <View
                 style={[
                   styles.bar,
-                  { height: Math.max(MIN_BAR_HEIGHT, (b.hours / max) * MAX_BAR_HEIGHT) },
+                  { height: Math.max(MIN_BAR_HEIGHT, (Math.max(0, b[valueKey]) / max) * MAX_BAR_HEIGHT) },
                   color && { backgroundColor: color },
-                  b.hours === 0 && styles.barEmpty
+                  !b[valueKey] && styles.barEmpty
                 ]}
               />
               <Text style={styles.label} numberOfLines={1}>{b.label}</Text>

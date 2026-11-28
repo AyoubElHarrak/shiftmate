@@ -169,3 +169,12 @@ describe('pagas extra', () => {
     expect(y.total.gross).toBe(240 + 2400)
   })
 })
+
+test('grossComposition reparte el bruto y calcula la parte de los pluses', () => {
+  const { grossComposition } = require('../payroll')
+  const c = grossComposition({ pay: { base: 800, night: 100, holiday: 50, overtime: 50 }, extras: 0, extraPay: 0 })
+  expect(c.total).toBe(1000)
+  expect(c.parts.map(p => p.key)).toEqual(['base', 'night', 'holiday', 'overtime'])
+  expect(c.plusShare).toBeCloseTo(0.2)
+  expect(grossComposition({}).parts).toEqual([])
+})
