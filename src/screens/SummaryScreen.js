@@ -31,6 +31,7 @@ import { buildMonthReport } from '../utils/report'
 import { vacationBalance } from '../utils/absences'
 import { shareReportPdf } from '../utils/sharePdf'
 import { forecastPeriod } from '../utils/planned'
+import { hoursBank } from '../utils/hoursBank'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
 import ScreenHeader from '../components/ScreenHeader'
@@ -94,6 +95,14 @@ export default function SummaryScreen() {
   const fmtGoal = (type, n) => (type === 'net' ? eur(n) : hrs(n))
   const yearData = useMemo(() => calcYear(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
   const y = yearData.total
+
+  // Jornada de contrato y bolsa de horas
+  const bank = useMemo(
+    () => hoursBank(entries, jobs, { monthStart, year: monthStart.getFullYear(), absences, holidays, onlyJobId: jobFilter === ALL ? null : jobFilter }),
+    [entries, jobs, monthStart, absences, holidays, jobFilter]
+  )
+  const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${hrs(Math.abs(n))}`
+  const diffText = n => (n > 0 ? 'de más (complementarias)' : n < 0 ? 'por debajo de tu jornada' : 'justo tu jornada')
 
   // Nómina real del mes frente a la estimada
   const monthKey = format(monthStart, 'yyyy-MM')
@@ -312,6 +321,24 @@ export default function SummaryScreen() {
           <Text style={styles.hint}>Crea un perfil en la pestaña Perfil para calcular importes.</Text>
         )}
       </View>
+
+      {bank.length > 0 && (
+        <View style={styles.card} testID="hours-bank">
+          <Text style={styles.cardTitle}>Jornada y bolsa de horas</Text>
+          {bank.map((b, i) => (
+            <View key={b.job.id} style={i > 0 && styles.slipSeparator}>
+              {bank.length > 1 && <Text style={styles.slipJob}>{b.job.name} · {hrs(b.job.contractHours)}/semana</Text>}
+              <Row label="Trabajadas / de contrato" value={`${hrs(b.month.worked)} / ${hrs(b.month.expected)}`} muted />
+              <Row label={`Este mes: ${diffText(b.month.diff)}`} value={signed(b.month.diff)} />
+              <Row label={`Bolsa de horas ${monthStart.getFullYear()}`} value={signed(b.year.diff)} strong />
+            </View>
+          ))}
+          <Text style={styles.hint}>
+            Tu jornada se reparte de lunes a viernes; no cuentan festivos, vacaciones, bajas ni días libres.
+            La bolsa suma la diferencia desde tu primer turno del año.
+          </Text>
+        </View>
+      )}
 
       <View style={styles.card} testID="month-payslip">
         <Text style={styles.cardTitle}>Nómina real</Text>

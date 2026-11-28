@@ -38,6 +38,7 @@ const FIELD_LABELS = {
   hourlyRate:              'Salario base (€/h)',
   extraNightRate:          'Plus nocturnidad (€/h)',
   extraHolidayRate:        'Plus festivos (€/h)',
+  contractHours:           'Jornada de contrato (h/semana)',
   weeklyHoursLimit:        'Jornada semanal (h) para horas extra',
   overtimeRate:            'Plus horas extra (€/h)',
   irpfReduction:           'Retención IRPF (%)',
@@ -52,6 +53,7 @@ const JobSchema = Yup.object().shape({
   hourlyRate: Yup.number().min(0, 'No negativo').notRequired(),
   extraNightRate:         Yup.number().min(0, 'No negativo').notRequired(),
   extraHolidayRate:       Yup.number().min(0, 'No negativo').notRequired(),
+  contractHours:          Yup.number().min(0, 'No negativo').max(168, 'Máximo 168 h').notRequired(),
   weeklyHoursLimit:       Yup.number().min(0, 'No negativo').max(168, 'Máximo 168 h').notRequired(),
   overtimeRate:           Yup.number().min(0, 'No negativo').notRequired(),
   extraPayAmount:         Yup.number().min(0, 'No negativo').notRequired(),
@@ -96,6 +98,7 @@ export default function ProfileScreen() {
     hourlyRate:              currentJob?.hourlyRate?.toString() || '',
     extraNightRate:          currentJob?.extraNightRate?.toString() || '',
     extraHolidayRate:        currentJob?.extraHolidayRate?.toString() || '',
+    contractHours:           currentJob?.contractHours ? currentJob.contractHours.toString() : '',
     weeklyHoursLimit:        currentJob?.weeklyHoursLimit ? currentJob.weeklyHoursLimit.toString() : '',
     overtimeRate:            currentJob?.overtimeRate ? currentJob.overtimeRate.toString() : '',
     irpfReduction:           currentJob?.irpfReduction?.toString() || '',
@@ -165,6 +168,7 @@ export default function ProfileScreen() {
             hourlyRate:               parseFloat(values.hourlyRate || 0),
             extraNightRate:           parseFloat(values.extraNightRate || 0),
             extraHolidayRate:         parseFloat(values.extraHolidayRate || 0),
+            contractHours:            parseFloat(values.contractHours || 0),
             weeklyHoursLimit:         parseFloat(values.weeklyHoursLimit || 0),
             overtimeRate:             parseFloat(values.overtimeRate || 0),
             irpfReduction:            parseFloat(values.irpfReduction || 0),
@@ -207,7 +211,7 @@ export default function ProfileScreen() {
 
             {/* BLOQUE 1: REMUNERACIONES */}
             <Text style={styles.blockTitle}>1. Remuneraciones</Text>
-            {['hourlyRate', 'extraNightRate', 'extraHolidayRate', 'weeklyHoursLimit', 'overtimeRate'].map(field => (
+            {['hourlyRate', 'extraNightRate', 'extraHolidayRate', 'contractHours', 'weeklyHoursLimit', 'overtimeRate'].map(field => (
               <React.Fragment key={field}>
                 <TextInput
                   label={FIELD_LABELS[field]}
