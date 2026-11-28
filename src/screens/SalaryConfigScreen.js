@@ -1,19 +1,23 @@
 // src/screens/SalaryConfigScreen.js
 
 import React, { useContext, useState } from 'react'
-import { View, StyleSheet, ScrollView, Alert } from 'react-native'
+import { View, StyleSheet, ScrollView } from 'react-native'
 import {
   TextInput,
   Button,
   Text,
   RadioButton,
   IconButton,
-  Divider
+  Divider,
+  Dialog,
+  Portal,
+  Snackbar
 } from 'react-native-paper'
 import { Formik, FieldArray } from 'formik'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
 import HolidaySettings from '../components/HolidaySettings'
+import { jobForShift } from '../utils/shifts'
 
 // Normaliza decimales: acepta coma o punto, hasta 2 decimales
 const normalizeDecimal = value => {
@@ -59,9 +63,15 @@ const JobSchema = Yup.object().shape({
 })
 
 export default function SalaryConfigScreen() {
-  const { jobs = [], addJob, updateJob, deleteJob } = useContext(AppContext)
+  const { jobs = [], entries = [], addJob, updateJob, deleteJob } = useContext(AppContext)
   const [editingId, setEditingId] = useState(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [snack, setSnack] = useState('')
   const currentJob = jobs.find(j => j.id === editingId)
+
+  // Al borrar un perfil, sus turnos pasan a calcularse con el primero que quede.
+  const shiftsOfCurrent = currentJob ? entries.filter(e => jobForShift(e, jobs)?.id === currentJob.id).length : 0
+  const fallbackJob = jobs.find(j => j.id !== editingId)
 
   const initialValues = {
     name:                    currentJob?.name || '',
@@ -76,26 +86,17 @@ export default function SalaryConfigScreen() {
   }
 
   const handleDelete = () => {
-    Alert.alert(
-      'Eliminar perfil',
-      `¿Seguro que quieres eliminar "${currentJob?.name}"?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: () => {
-            deleteJob(currentJob.id)
-            setEditingId(null)
-          }
-        }
-      ]
-    )
+    const name = currentJob?.name
+    deleteJob(currentJob.id)
+    setEditingId(null)
+    setConfirmDelete(false)
+    setSnack(`Perfil «${name}» eliminado`)
   }
 
   return (
+    <View style={styles.screen}>
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Perfiles de Trabajo</Text>
+      <Text style={styles.title}>Perfiles de trabajo</Text>
 
       {/* Selección de perfil */}
       <RadioButton.Group
@@ -103,10 +104,14 @@ export default function SalaryConfigScreen() {
         value={editingId}
       >
         {jobs.map(job => (
-          <View key={job.id} style={styles.radioItem}>
-            <RadioButton value={job.id} />
-            <Text>{job.name || `Perfil ${job.id}`}</Text>
-          </View>
+          <RadioButton.Item
+            key={job.id}
+            value={job.id}
+            label={job.name || `Perfil ${job.id}`}
+            position="leading"
+            labelStyle={styles.radioLabel}
+            style={styles.radioItem}
+          />
         ))}
       </RadioButton.Group>
 
@@ -115,7 +120,7 @@ export default function SalaryConfigScreen() {
         onPress={() => setEditingId(null)}
         style={styles.newButton}
       >
-        + Nuevo Perfil
+        + Nuevo perfil
       </Button>
 
       <Formik
@@ -125,7 +130,7 @@ export default function SalaryConfigScreen() {
         onSubmit={(values, { resetForm }) => {
           const jobData = {
             id:                       editingId || Date.now().toString(),
-            name:                     values.name.trim(),
+            name:                     values.name.trim() || currentJob?.name || `Perfil ${jobs.length + 1}`,
             hourlyRate:               parseFloat(values.hourlyRate || 0),
             extraNightRate:           parseFloat(values.extraNightRate || 0),
             extraHolidayRate:         parseFloat(values.extraHolidayRate || 0),
@@ -138,10 +143,7 @@ export default function SalaryConfigScreen() {
           if (editingId) updateJob(jobData)
           else addJob(jobData)
 
-          Alert.alert(
-            'Guardado',
-            editingId ? 'Perfil actualizado.' : 'Perfil creado.'
-          )
+          setSnack(editingId ? 'Perfil actualizado' : 'Perfil creado')
           resetForm()
           setEditingId(jobData.id)
         }}
@@ -318,16 +320,16 @@ export default function SalaryConfigScreen() {
               onPress={handleSubmit}
               style={styles.saveButton}
             >
-              {editingId ? 'Actualizar Perfil' : 'Crear Perfil'}
+              {editingId ? 'Actualizar perfil' : 'Crear perfil'}
             </Button>
             {editingId && (
               <Button
                 mode="text"
-                onPress={handleDelete}
+                onPress={() => setConfirmDelete(true)}
                 style={styles.deleteButton}
-                color="red"
+                textColor="#DC2626"
               >
-                Eliminar Perfil
+                Eliminar perfil
               </Button>
             )}
           </View>
@@ -335,14 +337,35 @@ export default function SalaryConfigScreen() {
       </Formik>
 
       <HolidaySettings />
+      <Portal>
+        <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
+          <Dialog.Title>Eliminar perfil</Dialog.Title>
+          <Dialog.Content>
+            <Text>
+              ¿Eliminar «{currentJob?.name}»?
+              {shiftsOfCurrent > 0 && (fallbackJob
+                ? ` Sus ${shiftsOfCurrent} turnos se calcularán con «${fallbackJob.name}».`
+                : ` Sus ${shiftsOfCurrent} turnos se quedarán sin perfil (0 €).`)}
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setConfirmDelete(false)}>Cancelar</Button>
+            <Button textColor="#DC2626" onPress={handleDelete}>Eliminar</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </ScrollView>
+    <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={2500}>{snack}</Snackbar>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container:       { padding:16, backgroundColor:'#fff' },
+  screen:          { flex:1, backgroundColor:'#fff' },
+  container:       { padding:16, paddingBottom:32 },
   title:           { fontSize:18, fontWeight:'600', marginBottom:12 },
-  radioItem:       { flexDirection:'row', alignItems:'center', marginBottom:4 },
+  radioItem:       { paddingVertical:2 },
+  radioLabel:      { textAlign:'left' },
   newButton:       { marginVertical:12 },
   form:            { marginTop:8 },
 
