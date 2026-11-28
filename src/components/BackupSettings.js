@@ -9,6 +9,7 @@ import { Text, Button, Dialog, Portal, Snackbar, useTheme } from 'react-native-p
 import { font, cardStyle, makeStyles } from '../theme'
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
+import { saveFileWeb } from '../utils/webFile'
 import * as DocumentPicker from 'expo-document-picker'
 import { format, parseISO } from 'date-fns'
 import { AppContext } from '../context/AppContext'
@@ -26,9 +27,7 @@ export default function BackupSettings() {
     const name = `shiftmate-copia-${format(new Date(), 'yyyyMMdd-HHmm')}.json`
     try {
       if (Platform.OS === 'web') {
-        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-        Object.assign(document.createElement('a'), { href: url, download: name }).click()
-        URL.revokeObjectURL(url)
+        await saveFileWeb(json, name, 'application/json')
         return
       }
       const file = new File(Paths.cache, name)

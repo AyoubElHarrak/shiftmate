@@ -19,6 +19,7 @@ import {
 import { es } from 'date-fns/locale'
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
+import { saveFileWeb } from '../utils/webFile'
 
 import HoursBarChart from '../components/HoursBarChart'
 import { AppContext } from '../context/AppContext'
@@ -86,10 +87,7 @@ export default function SummaryScreen() {
     const name = `shiftmate-${prefix === 'año' ? 'ano' : prefix}-${format(date, { semana: 'yyyyMMdd', mes: 'yyyyMM', año: 'yyyy' }[prefix])}.csv`
     try {
       if (Platform.OS === 'web') {
-        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-        const a = Object.assign(document.createElement('a'), { href: url, download: name })
-        a.click()
-        URL.revokeObjectURL(url)
+        await saveFileWeb(csv, name, 'text/csv')
         return
       }
       const file = new File(Paths.cache, name)

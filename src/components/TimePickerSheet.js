@@ -1,13 +1,12 @@
 // src/components/TimePickerSheet.js
 //
 // Selector de hora nativo: rueda del iPhone dentro de un diálogo, reloj del
-// sistema en Android. En web (sin selector nativo) se usa el de paper-dates.
+// sistema en Android y el selector de hora del navegador en web.
 
 import React, { useEffect, useState } from 'react'
 import { Platform } from 'react-native'
 import { Button, Dialog, Portal, useTheme } from 'react-native-paper'
 import DateTimePicker from '@react-native-community/datetimepicker'
-import { TimePickerModal } from 'react-native-paper-dates'
 
 const toDate = (hours, minutes) => {
   const d = new Date()
@@ -25,19 +24,47 @@ export default function TimePickerSheet({ visible, label, hours, minutes, onDism
   }, [visible, hours, minutes])
 
   if (Platform.OS === 'web') {
+    // Web (p. ej. la app añadida a la pantalla de inicio del iPhone): un
+    // <input type="time"> del navegador. En Safari del iPhone abre la misma
+    // rueda de horas del sistema; en el ordenador, un campo hh:mm.
+    const pad = n => String(n).padStart(2, '0')
+    const text = `${pad(value.getHours())}:${pad(value.getMinutes())}`
     return (
-      <TimePickerModal
-        visible={visible}
-        locale="es"
-        use24HourClock
-        label={label}
-        cancelLabel="Cancelar"
-        confirmLabel="Aceptar"
-        hours={hours}
-        minutes={minutes}
-        onDismiss={onDismiss}
-        onConfirm={onConfirm}
-      />
+      <Portal>
+        <Dialog visible={visible} onDismiss={onDismiss}>
+          <Dialog.Title>{label}</Dialog.Title>
+          <Dialog.Content style={{ alignItems: 'center' }}>
+            {React.createElement('input', {
+              type: 'time',
+              step: 60,
+              value: text,
+              'aria-label': label,
+              'data-testid': 'time-picker',
+              onChange: e => {
+                const [h, m] = (e.target.value || '').split(':').map(Number)
+                if (Number.isFinite(h) && Number.isFinite(m)) setValue(toDate(h, m))
+              },
+              style: {
+                fontSize: 34,
+                fontFamily: '-apple-system, system-ui, sans-serif',
+                fontWeight: 600,
+                textAlign: 'center',
+                padding: '10px 16px',
+                minWidth: 170,
+                borderRadius: 14,
+                border: `1px solid ${theme.colors.outlineVariant}`,
+                background: theme.colors.surfaceVariant,
+                color: theme.colors.onSurface,
+                colorScheme: theme.dark ? 'dark' : 'light'
+              }
+            })}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={onDismiss}>Cancelar</Button>
+            <Button onPress={() => onConfirm({ hours: value.getHours(), minutes: value.getMinutes() })}>Aceptar</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     )
   }
 
