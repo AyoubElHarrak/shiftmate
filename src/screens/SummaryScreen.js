@@ -27,6 +27,9 @@ import { AppContext } from '../context/AppContext'
 import { generateCsv, generateYearCsv } from '../utils/export'
 import { calcPayroll, calcYear, goalProgress, NO_JOB } from '../utils/payroll'
 import { monthComparison, yearComparison } from '../utils/payslips'
+import { buildMonthReport } from '../utils/report'
+import { vacationBalance } from '../utils/absences'
+import { shareReportPdf } from '../utils/sharePdf'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
 import ScreenHeader from '../components/ScreenHeader'
@@ -55,7 +58,7 @@ export default function SummaryScreen() {
   const styles = useStyles()
   const {
     entries = [], jobs = [], holidays = [], settings = {}, setMonthlyGoal,
-    payslips = {}, savePayslip
+    payslips = {}, savePayslip, absences = {}
   } = useContext(AppContext)
 
   const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
@@ -139,6 +142,19 @@ export default function SummaryScreen() {
     } catch (err) {
       console.warn('Error exportando CSV', err)
       setSnack('No se pudo exportar el CSV')
+    }
+  }
+
+  const exportPdf = async () => {
+    try {
+      const report = buildMonthReport({
+        entries: monthEntries, jobs, holidays, monthStart, jobId: onlyJob, absences, payslips,
+        vacation: vacationBalance(absences, monthStart.getFullYear(), settings, holidays)
+      })
+      await shareReportPdf(report)
+    } catch (err) {
+      console.warn('Error creando el PDF', err)
+      setSnack('No se pudo crear el PDF')
     }
   }
 
@@ -318,10 +334,16 @@ export default function SummaryScreen() {
         })}
       </View>
 
-      <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
-        onPress={() => exportCsv(monthEntries, 'mes', monthStart)}>
-        Exportar CSV del mes
-      </Button>
+      <View style={styles.exportRow}>
+        <Button mode="contained-tonal" icon="file-pdf-box" style={[styles.exportBtn, styles.exportHalf, styles.exportGap]}
+          onPress={exportPdf}>
+          PDF del mes
+        </Button>
+        <Button mode="outlined" icon="file-delimited" style={[styles.exportBtn, styles.exportHalf]}
+          onPress={() => exportCsv(monthEntries, 'mes', monthStart)}>
+          CSV del mes
+        </Button>
+      </View>
 
 
       {/* Año */}
@@ -454,6 +476,9 @@ const useStyles = makeStyles(t => ({
   muted:        { color: t.colors.muted, fontSize: 13 },
   innerDivider: { marginVertical: 8 },
   exportBtn:    { marginBottom: 12, borderRadius: 14 },
+  exportRow:    { flexDirection: 'row', justifyContent: 'space-between' },
+  exportHalf:   { flex: 1, flexBasis: 0 },
+  exportGap:    { marginRight: 8 },
   hintTop:      { fontFamily: font.regular, color: t.colors.muted, fontSize: 13, marginBottom: 6 },
   slipSeparator:{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.outlineVariant, marginTop: 6, paddingTop: 8 },
   slipJob:      { fontFamily: font.semibold, color: t.colors.onSurface, marginBottom: 4 },
