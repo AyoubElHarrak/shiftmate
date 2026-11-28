@@ -28,6 +28,8 @@ import { calcPayroll, calcYear, goalProgress, grossComposition, NO_JOB } from '.
 import PayCompositionChart from '../components/PayCompositionChart'
 import PayrollSimulator from '../components/PayrollSimulator'
 import WorkLimitsCard from '../components/WorkLimitsCard'
+import StatsCard from '../components/StatsCard'
+import { yearStats } from '../utils/stats'
 import { monthComparison, yearComparison } from '../utils/payslips'
 import { applyAutoIrpf, compareWithholding } from '../utils/irpf'
 import { buildMonthReport } from '../utils/report'
@@ -100,6 +102,7 @@ export default function SummaryScreen() {
   const fmtGoal = (type, n) => (type === 'net' ? eur(n) : hrs(n))
   const yearData = useMemo(() => calcYear(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
   const y = yearData.total
+  const stats = useMemo(() => yearStats(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
 
   // Jornada de contrato y bolsa de horas
   const bank = useMemo(
@@ -493,6 +496,8 @@ export default function SummaryScreen() {
           </>
         )}
       </View>
+
+      <StatsCard stats={stats} year={year} />
 
       <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
         onPress={() => exportCsv(filtered, 'año', new Date(year, 0, 1))}>

@@ -595,5 +595,20 @@ export default {
   "Compañero/a": "Coworker",
   "Nombre del compañero o compañera": "Coworker's name",
   "No cambia tu nómina: si haces su turno, apúntalo también como turno trabajado.": "It doesn't change your pay: if you cover their shift, also log it as a worked shift.",
-  "Los cambios con {name} quedan saldados y dejan de contar. Seguirán en el calendario.": "Swaps with {name} are marked as settled and stop counting. They stay in the calendar."
+  "Los cambios con {name} quedan saldados y dejan de contar. Seguirán en el calendario.": "Swaps with {name} are marked as settled and stop counting. They stay in the calendar.",
+  "Estadísticas · {year}": "Statistics · {year}",
+  "Neto real por hora": "Real net per hour",
+  "Bruto por hora": "Gross per hour",
+  "Media a la semana": "Weekly average",
+  "Horas de noche": "Night hours",
+  "Mejor mes": "Best month",
+  "Mes más flojo": "Weakest month",
+  "El día que más trabajas": "Your busiest day",
+  "Frente a {year}": "Compared with {year}",
+  "Horas en lo que va de año": "Hours so far this year",
+  "Neto en lo que va de año": "Net so far this year",
+  "{now} este año frente a {before} en los mismos meses de {year}.": "{now} this year versus {before} in the same months of {year}.",
+  "Neto": "Net",
+  "Neto por hora": "Net per hour",
+  "Cuando tengas turnos de {year} podrás comparar los dos años.": "Once you have shifts from {year} you'll be able to compare both years."
 }

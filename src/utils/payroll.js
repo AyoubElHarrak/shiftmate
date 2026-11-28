@@ -197,7 +197,7 @@ export function calcYear(entries, jobs = [], holidays = [], year) {
   })
   const add = path => round2(perMonth.reduce((s, r) => s + path(r), 0))
   return {
-    months: perMonth.map(r => ({ label: r.label, hours: r.hours.total, net: r.net })),
+    months: perMonth.map(r => ({ label: r.label, hours: r.hours.total, net: r.net, gross: r.gross })),
     total: {
       hours:      { total: add(r => r.hours.total), night: add(r => r.hours.night), holiday: add(r => r.hours.holiday), overtime: add(r => r.hours.overtime || 0) },
       pay:        { base: add(r => r.pay.base), night: add(r => r.pay.night), holiday: add(r => r.pay.holiday), overtime: add(r => r.pay.overtime) },

@@ -595,5 +595,20 @@ export default {
   "Compañero/a": "Company/a",
   "Nombre del compañero o compañera": "Nom del company o companya",
   "No cambia tu nómina: si haces su turno, apúntalo también como turno trabajado.": "No canvia la teva nòmina: si fas el seu torn, apunta'l també com a torn treballat.",
-  "Los cambios con {name} quedan saldados y dejan de contar. Seguirán en el calendario.": "Els canvis amb {name} queden saldats i deixen de comptar. Continuaran al calendari."
+  "Los cambios con {name} quedan saldados y dejan de contar. Seguirán en el calendario.": "Els canvis amb {name} queden saldats i deixen de comptar. Continuaran al calendari.",
+  "Estadísticas · {year}": "Estadístiques · {year}",
+  "Neto real por hora": "Net real per hora",
+  "Bruto por hora": "Brut per hora",
+  "Media a la semana": "Mitjana a la setmana",
+  "Horas de noche": "Hores de nit",
+  "Mejor mes": "Millor mes",
+  "Mes más flojo": "Mes més fluix",
+  "El día que más trabajas": "El dia que més treballes",
+  "Frente a {year}": "Respecte al {year}",
+  "Horas en lo que va de año": "Hores en el que va d'any",
+  "Neto en lo que va de año": "Net en el que va d'any",
+  "{now} este año frente a {before} en los mismos meses de {year}.": "{now} aquest any respecte a {before} en els mateixos mesos del {year}.",
+  "Neto": "Net",
+  "Neto por hora": "Net per hora",
+  "Cuando tengas turnos de {year} podrás comparar los dos años.": "Quan tinguis torns del {year} podràs comparar els dos anys."
 }
