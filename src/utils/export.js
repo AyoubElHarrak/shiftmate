@@ -46,7 +46,7 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
   const lines = [line([
     'Fecha', 'Perfil', 'Entrada', 'Salida',
     'Horas', 'Horas normales', 'Horas nocturnas', 'Horas festivas',
-    'Base (€)', 'Plus nocturnidad (€)', 'Plus festivos (€)', 'Bruto (€)'
+    'Base (€)', 'Plus nocturnidad (€)', 'Plus festivos (€)', 'Bruto (€)', 'Nota'
   ])]
 
   for (const e of list) {
@@ -66,7 +66,8 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
       dec(pay.base),
       dec(pay.night),
       dec(pay.holiday),
-      dec(pay.total)
+      dec(pay.total),
+      csvField(e.note || '')
     ]))
   }
 

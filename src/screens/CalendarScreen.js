@@ -15,7 +15,8 @@ import {
   Portal,
   Chip,
   HelperText,
-  Snackbar
+  Snackbar,
+  TextInput
 } from 'react-native-paper'
 import { TimePickerModal } from 'react-native-paper-dates'
 import { useRoute, useNavigation } from '@react-navigation/native'
@@ -94,7 +95,7 @@ export default function CalendarScreen() {
 
   const openNew = () => {
     setFormError('')
-    setForm({ jobId: lastJobId, from: null, to: null })
+    setForm({ jobId: lastJobId, from: null, to: null, note: '' })
   }
 
   const openEdit = shift => {
@@ -103,7 +104,8 @@ export default function CalendarScreen() {
       id:    shift.id,
       jobId: jobForShift(shift, jobs)?.id,
       from:  hmFromIso(shift.start),
-      to:    hmFromIso(shift.end)
+      to:    hmFromIso(shift.end),
+      note:  shift.note || ''
     })
   }
 
@@ -119,7 +121,8 @@ export default function CalendarScreen() {
     const shift = {
       ...(form.id ? entries.find(e => e.id === form.id) : {}),
       ...buildShift(selectedDay, form.from, form.to),
-      jobId: form.jobId || null
+      jobId: form.jobId || null,
+      note:  form.note?.trim() || undefined
     }
     const clash = findOverlap(shift, entries)
     if (clash) {
@@ -172,7 +175,8 @@ export default function CalendarScreen() {
             testID="shift-item"
             style={styles.shift}
             title={shiftLabel(shift)}
-            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h`}
+            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h${shift.note ? `\n${shift.note}` : ''}`}
+            descriptionNumberOfLines={3}
             left={props => <List.Icon {...props} icon="clock-outline" />}
             right={() => (
               <View style={styles.actions}>
@@ -229,6 +233,15 @@ export default function CalendarScreen() {
               (form.to.hours * 60 + form.to.minutes) < (form.from.hours * 60 + form.from.minutes) && (
               <HelperText type="info" visible>La salida es al día siguiente.</HelperText>
             )}
+            <TextInput
+              mode="outlined"
+              label="Nota (opcional)"
+              accessibilityLabel="Nota del turno"
+              value={form?.note || ''}
+              onChangeText={note => setForm(f => ({ ...f, note }))}
+              maxLength={200}
+              style={styles.note}
+            />
             {!!formError && <HelperText type="error" visible>{formError}</HelperText>}
           </Dialog.Content>
           <Dialog.Actions>
@@ -287,5 +300,6 @@ const styles = StyleSheet.create({
   fieldLabel: { marginBottom: 8, fontWeight: '500' },
   chips:      { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
   chip:       { marginRight: 8, marginBottom: 8 },
-  timeBtn:    { marginBottom: 8 }
+  timeBtn:    { marginBottom: 8 },
+  note:       { marginTop: 4 }
 })
