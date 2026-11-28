@@ -4,16 +4,18 @@
 // deslizar a la izquierda = siguiente, a la derecha = anterior).
 
 import React from 'react'
-import { View, StyleSheet } from 'react-native'
+import { View } from 'react-native'
 import { Text, IconButton } from 'react-native-paper'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
+import { font, cardStyle, makeStyles } from '../theme'
 
 const MAX_BAR_HEIGHT = 90
 const MIN_BAR_HEIGHT = 3
 
 const fmtHours = h => (h === 0 ? '' : Number.isInteger(h) ? String(h) : h.toFixed(1).replace('.', ','))
 
-export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID }) {
+export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID, color }) {
+  const styles = useStyles()
   const max = Math.max(...bars.map(b => b.hours), 1)
 
   const onHandlerStateChange = ({ nativeEvent }) => {
@@ -38,6 +40,7 @@ export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID
                 style={[
                   styles.bar,
                   { height: Math.max(MIN_BAR_HEIGHT, (b.hours / max) * MAX_BAR_HEIGHT) },
+                  color && { backgroundColor: color },
                   b.hours === 0 && styles.barEmpty
                 ]}
               />
@@ -50,14 +53,14 @@ export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID
   )
 }
 
-const styles = StyleSheet.create({
-  card:     { backgroundColor: '#F9FAFB', borderRadius: 8, marginBottom: 12, paddingBottom: 12 },
+const useStyles = makeStyles(t => ({
+  card:     { ...cardStyle(t), marginBottom: 12, paddingBottom: 14 },
   header:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title:    { fontSize: 15, fontWeight: '600' },
+  title:    { fontFamily: font.semibold, fontSize: 15, color: t.colors.onSurface },
   chart:    { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 8 },
   column:   { flex: 1, alignItems: 'center', marginHorizontal: 3 },
-  value:    { fontSize: 11, color: '#374151', marginBottom: 2, minHeight: 14 },
-  bar:      { width: '70%', maxWidth: 32, backgroundColor: '#3B82F6', borderRadius: 3 },
-  barEmpty: { backgroundColor: '#D1D5DB' },
-  label:    { marginTop: 4, fontSize: 11, color: '#6B7280' }
-})
+  value:    { fontFamily: font.medium, fontSize: 11, color: t.colors.onSurfaceVariant, marginBottom: 3, minHeight: 14 },
+  bar:      { width: '68%', maxWidth: 30, backgroundColor: t.colors.primary, borderRadius: 6 },
+  barEmpty: { backgroundColor: t.colors.track },
+  label:    { fontFamily: font.regular, marginTop: 6, fontSize: 11, color: t.colors.muted }
+}))

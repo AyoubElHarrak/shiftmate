@@ -5,8 +5,9 @@
 // aunque se cierre la app. Debajo, horas de hoy/semana y últimos turnos.
 
 import React, { useContext, useMemo, useState, useEffect } from 'react'
-import { View, StyleSheet, FlatList } from 'react-native'
-import { Text, Button, List, Divider, Chip, Snackbar, Dialog, Portal } from 'react-native-paper'
+import { View, FlatList } from 'react-native'
+import { Text, Button, List, Chip, Snackbar, Dialog, Portal, TouchableRipple, useTheme } from 'react-native-paper'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { format, parseISO, startOfDay, startOfWeek, addDays, addWeeks } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -14,6 +15,8 @@ import { useNavigation } from '@react-navigation/native'
 import { AppContext } from '../context/AppContext'
 import { shiftHours, shiftLabel, jobForShift, elapsedLabel } from '../utils/shifts'
 import { entriesBetween } from '../utils/periods'
+import ScreenHeader from '../components/ScreenHeader'
+import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
 const hrs = n => `${n.toFixed(2).replace('.', ',')} h`
@@ -34,6 +37,8 @@ function useNow(active) {
 export default function PunchScreen() {
   const insets     = useSafeAreaInsets()
   const navigation = useNavigation()
+  const theme      = useTheme()
+  const styles     = useStyles()
   const { entries, jobs, activeShift, clockIn, clockOut, cancelClock } = useContext(AppContext)
   const now = useNow(!!activeShift)
 
@@ -75,29 +80,37 @@ export default function PunchScreen() {
 
   const header = (
     <View>
-      <View style={styles.punchCard} testID="punch-card">
+      <ScreenHeader title="Fichar" subtitle={capitalize(format(new Date(), "EEEE d 'de' MMMM", { locale: es }))} />
+      <View style={[styles.punchCard, activeShift && styles.punchCardActive]} testID="punch-card">
         {activeShift ? (
           <>
-            <Text style={styles.status}>Trabajando{activeJob?.name ? ` · ${activeJob.name}` : ''}</Text>
+            <View style={styles.liveRow}>
+              <View style={styles.liveDot} />
+              <Text style={styles.status}>Trabajando{activeJob?.name ? ` · ${activeJob.name}` : ''}</Text>
+            </View>
             <Text style={styles.since}>
               Desde las {format(parseISO(activeShift.start), 'HH:mm')}
               {format(parseISO(activeShift.start), 'yyyy-MM-dd') !== format(now, 'yyyy-MM-dd') &&
                 ` del ${format(parseISO(activeShift.start), 'dd/MM')}`}
             </Text>
             <Text style={styles.timer} testID="punch-timer">{elapsedLabel(activeShift.start, now)}</Text>
-            <Button mode="contained" icon="logout" buttonColor="#DC2626" onPress={onClockOut} style={styles.bigBtn}
-              contentStyle={styles.bigBtnContent}>
+            <Button mode="contained" icon="logout" buttonColor="#DC2626" textColor="#FFFFFF" onPress={onClockOut} style={styles.bigBtn}
+              contentStyle={styles.bigBtnContent} labelStyle={styles.bigBtnLabel}>
               Fichar salida
             </Button>
             <Button mode="text" onPress={() => setConfirmCancel(true)}>Cancelar fichaje</Button>
           </>
         ) : (
           <>
-            <Text style={styles.status}>{capitalize(format(new Date(), "EEEE d 'de' MMMM", { locale: es }))}</Text>
+            <View style={styles.idleIcon}>
+              <MaterialCommunityIcons name="clock-outline" size={34} color={theme.colors.primary} />
+            </View>
+            <Text style={styles.status}>Sin fichaje en curso</Text>
             {jobs.length > 1 && (
               <View style={styles.chips}>
                 {jobs.map(j => (
                   <Chip key={j.id} selected={selectedJobId === j.id} showSelectedOverlay
+                    icon={({ size }) => <MaterialCommunityIcons name="circle" size={size - 6} color={jobColor(jobs, j.id)} />}
                     accessibilityLabel={`Fichar como: ${j.name || `Perfil ${j.id}`}`}
                     onPress={() => setJobId(j.id)} style={styles.chip}>
                     {j.name || `Perfil ${j.id}`}
@@ -107,7 +120,7 @@ export default function PunchScreen() {
             )}
             {jobs.length === 1 && <Text style={styles.since}>{jobs[0].name}</Text>}
             <Button mode="contained" icon="login" onPress={() => clockIn(selectedJobId)} style={styles.bigBtn}
-              contentStyle={styles.bigBtnContent}>
+              contentStyle={styles.bigBtnContent} labelStyle={styles.bigBtnLabel}>
               Fichar entrada
             </Button>
           </>
@@ -126,7 +139,6 @@ export default function PunchScreen() {
       </View>
 
       <Text style={styles.title}>Últimos turnos</Text>
-      <Divider />
     </View>
   )
 
@@ -137,17 +149,26 @@ export default function PunchScreen() {
         keyExtractor={item => item.id}
         ListHeaderComponent={header}
         contentContainerStyle={styles.container}
-        ItemSeparatorComponent={Divider}
-        renderItem={({ item }) => (
-          <List.Item
-            testID="recent-shift"
-            title={`${format(parseISO(item.start), "EEE d MMM", { locale: es })} · ${shiftLabel(item)}`}
-            description={`${jobForShift(item, jobs)?.name || 'Sin perfil'} · ${hrs(shiftHours(item))}`}
-            left={props => <List.Icon {...props} icon="clock-outline" />}
-            right={props => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => navigation.navigate('Calendario', { date: format(parseISO(item.start), 'yyyy-MM-dd') })}
-          />
-        )}
+        renderItem={({ item, index }) => {
+          const job = jobForShift(item, jobs)
+          return (
+            <TouchableRipple
+              testID="recent-shift"
+              style={[styles.recent, index === 0 && styles.recentFirst, index === records.length - 1 && styles.recentLast]}
+              onPress={() => navigation.navigate('Calendario', { date: format(parseISO(item.start), 'yyyy-MM-dd') })}
+            >
+              <View style={styles.recentRow}>
+                <View style={[styles.recentDot, { backgroundColor: jobColor(jobs, job?.id) }]} />
+                <View style={styles.recentBody}>
+                  <Text style={styles.recentTitle}>{capitalize(format(parseISO(item.start), 'EEE d MMM', { locale: es }))} · {shiftLabel(item)}</Text>
+                  <Text style={styles.recentMeta}>{job?.name || 'Sin perfil'}</Text>
+                </View>
+                <Text style={styles.recentHours}>{hrs(shiftHours(item))}</Text>
+                <List.Icon icon="chevron-right" color={theme.colors.muted} />
+              </View>
+            </TouchableRipple>
+          )
+        }}
         ListEmptyComponent={<Text style={styles.empty}>No hay turnos aún.</Text>}
       />
 
@@ -159,7 +180,7 @@ export default function PunchScreen() {
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setConfirmCancel(false)}>Volver</Button>
-            <Button textColor="#DC2626" onPress={() => { cancelClock(); setConfirmCancel(false); setSnack('Fichaje cancelado') }}>
+            <Button textColor={theme.colors.error} onPress={() => { cancelClock(); setConfirmCancel(false); setSnack('Fichaje cancelado') }}>
               Descartar
             </Button>
           </Dialog.Actions>
@@ -171,21 +192,35 @@ export default function PunchScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen:        { flex: 1, backgroundColor: '#F3F4F6' },
-  container:     { padding: 16, paddingBottom: 32 },
-  punchCard:     { backgroundColor: '#fff', borderRadius: 12, padding: 16, alignItems: 'center', marginBottom: 12 },
-  status:        { fontSize: 16, fontWeight: '600', marginBottom: 4 },
-  since:         { color: '#6B7280', marginBottom: 8 },
-  timer:         { fontSize: 40, fontWeight: '700', fontVariant: ['tabular-nums'], marginVertical: 8 },
-  chips:         { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginVertical: 8 },
-  chip:          { margin: 4 },
-  bigBtn:        { alignSelf: 'stretch', marginTop: 8, borderRadius: 28 },
-  bigBtnContent: { height: 56 },
-  stats:         { flexDirection: 'row', marginBottom: 16 },
-  stat:          { flex: 1, backgroundColor: '#fff', borderRadius: 8, padding: 12, marginHorizontal: 4, alignItems: 'center' },
-  statLabel:     { color: '#6B7280', fontSize: 12 },
-  statValue:     { fontSize: 18, fontWeight: '600' },
-  title:         { fontSize: 16, fontWeight: '600', marginBottom: 8 },
-  empty:         { textAlign: 'center', marginTop: 20, color: '#6B7280' }
-})
+const useStyles = makeStyles(t => ({
+  screen:          { flex: 1, backgroundColor: t.colors.background },
+  container:       { padding: 16, paddingBottom: 32 },
+  punchCard:       { ...cardStyle(t), padding: 20, alignItems: 'center', marginBottom: 12 },
+  punchCardActive: { borderWidth: 1.5, borderColor: t.colors.primary },
+  idleIcon:        { width: 64, height: 64, borderRadius: 32, backgroundColor: t.colors.primaryContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  liveRow:         { flexDirection: 'row', alignItems: 'center' },
+  liveDot:         { width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.success, marginRight: 8, marginBottom: 4 },
+  status:          { fontFamily: font.semibold, fontSize: 16, color: t.colors.onSurface, marginBottom: 4 },
+  since:           { fontFamily: font.regular, color: t.colors.muted, marginBottom: 8 },
+  timer:           { fontFamily: font.bold, fontSize: 48, color: t.colors.onSurface, fontVariant: ['tabular-nums'], marginVertical: 8, letterSpacing: -1 },
+  chips:           { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginVertical: 8 },
+  chip:            { margin: 4 },
+  bigBtn:          { alignSelf: 'stretch', marginTop: 12, borderRadius: 16 },
+  bigBtnContent:   { height: 56 },
+  bigBtnLabel:     { fontFamily: font.semibold, fontSize: 16 },
+  stats:           { flexDirection: 'row', marginHorizontal: -6, marginBottom: 20 },
+  stat:            { ...cardStyle(t), flex: 1, padding: 14, marginHorizontal: 6 },
+  statLabel:       { fontFamily: font.regular, color: t.colors.muted, fontSize: 12 },
+  statValue:       { fontFamily: font.bold, fontSize: 22, color: t.colors.onSurface, fontVariant: ['tabular-nums'], marginTop: 2 },
+  title:           { fontFamily: font.semibold, fontSize: 13, color: t.colors.muted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 },
+  recent:          { backgroundColor: t.colors.surface, borderBottomWidth: 1, borderBottomColor: t.colors.outlineVariant },
+  recentFirst:     { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  recentLast:      { borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderBottomWidth: 0 },
+  recentRow:       { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingLeft: 14, paddingRight: 6 },
+  recentDot:       { width: 10, height: 10, borderRadius: 5, marginRight: 12 },
+  recentBody:      { flex: 1 },
+  recentTitle:     { fontFamily: font.medium, fontSize: 15, color: t.colors.onSurface },
+  recentMeta:      { fontFamily: font.regular, fontSize: 13, color: t.colors.muted, marginTop: 2 },
+  recentHours:     { fontFamily: font.semibold, fontSize: 14, color: t.colors.onSurface, fontVariant: ['tabular-nums'] },
+  empty:           { fontFamily: font.regular, textAlign: 'center', marginTop: 20, color: t.colors.muted }
+}))

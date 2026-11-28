@@ -1,56 +1,52 @@
 // src/navigation/MainTabs.js
 
 import React from 'react'
+import { StyleSheet } from 'react-native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { MaterialCommunityIcons }    from '@expo/vector-icons'
+import { useTheme } from 'react-native-paper'
 
 import CalendarScreen      from '../screens/CalendarScreen'
 import PunchScreen         from '../screens/PunchScreen'
 import SummaryScreen       from '../screens/SummaryScreen'
 import SalaryConfigScreen  from '../screens/SalaryConfigScreen'
+import { font } from '../theme'
 
 const Tab = createBottomTabNavigator()
 
+// Icono relleno en la pestaña activa, de contorno en las demás
+const ICONS = {
+  Calendario: ['calendar-month', 'calendar-month-outline'],
+  Fichar:     ['clock', 'clock-outline'],
+  Resumen:    ['chart-box', 'chart-box-outline'],
+  Configurar: ['cog', 'cog-outline']
+}
+
 export default function MainTabs() {
+  const theme = useTheme()
   return (
     <Tab.Navigator
       initialRouteName="Calendario"
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor:   '#3B82F6',
-        tabBarInactiveTintColor: '#6B7280',
-        tabBarIcon: ({ color, size }) => {
-          let iconName = 'help-circle'
-          switch (route.name) {
-            case 'Calendario': iconName = 'calendar-month'; break
-            case 'Fichar':     iconName = 'clock-outline'; break
-            case 'Resumen':    iconName = 'chart-bar';     break
-            case 'Configurar': iconName = 'cog-outline';   break
-          }
-          return <MaterialCommunityIcons name={iconName} size={size} color={color} />
+        tabBarActiveTintColor:   theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.muted,
+        tabBarStyle: {
+          backgroundColor: theme.colors.surface,
+          borderTopColor:  theme.colors.outlineVariant,
+          borderTopWidth:  StyleSheet.hairlineWidth
+        },
+        tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11, lineHeight: 14 },
+        tabBarIcon: ({ color, size, focused }) => {
+          const [on, off] = ICONS[route.name] || ['help-circle', 'help-circle-outline']
+          return <MaterialCommunityIcons name={focused ? on : off} size={size} color={color} />
         }
       })}
     >
-      <Tab.Screen
-        name="Calendario"
-        component={CalendarScreen}
-        options={{ title: 'Calendario' }}
-      />
-      <Tab.Screen
-        name="Fichar"
-        component={PunchScreen}
-        options={{ title: 'Fichar' }}
-      />
-      <Tab.Screen
-        name="Resumen"
-        component={SummaryScreen}
-        options={{ title: 'Resumen' }}
-      />
-      <Tab.Screen
-        name="Configurar"
-        component={SalaryConfigScreen}
-        options={{ title: 'Configurar' }}
-      />
+      <Tab.Screen name="Calendario" component={CalendarScreen}     options={{ title: 'Calendario' }} />
+      <Tab.Screen name="Fichar"     component={PunchScreen}        options={{ title: 'Fichar' }} />
+      <Tab.Screen name="Resumen"    component={SummaryScreen}      options={{ title: 'Resumen' }} />
+      <Tab.Screen name="Configurar" component={SalaryConfigScreen} options={{ title: 'Configurar' }} />
     </Tab.Navigator>
   )
 }

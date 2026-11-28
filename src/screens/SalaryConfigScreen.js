@@ -1,7 +1,7 @@
 // src/screens/SalaryConfigScreen.js
 
 import React, { useContext, useState } from 'react'
-import { View, StyleSheet, ScrollView } from 'react-native'
+import { View, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   TextInput,
@@ -12,14 +12,18 @@ import {
   Divider,
   Dialog,
   Portal,
-  Snackbar
+  Snackbar,
+  useTheme
 } from 'react-native-paper'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { Formik, FieldArray } from 'formik'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
 import HolidaySettings from '../components/HolidaySettings'
 import BackupSettings from '../components/BackupSettings'
 import { jobForShift } from '../utils/shifts'
+import ScreenHeader from '../components/ScreenHeader'
+import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 // Normaliza decimales: acepta coma o punto, hasta 2 decimales
 const normalizeDecimal = value => {
@@ -70,6 +74,8 @@ const JobSchema = Yup.object().shape({
 
 export default function SalaryConfigScreen() {
   const insets = useSafeAreaInsets()
+  const theme  = useTheme()
+  const styles = useStyles()
   const { jobs = [], entries = [], addJob, updateJob, deleteJob } = useContext(AppContext)
   const [editingId, setEditingId] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -105,6 +111,8 @@ export default function SalaryConfigScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={styles.container}>
+      <ScreenHeader title="Configurar" subtitle="Perfiles, sueldo, festivos y copias" />
+      <View style={styles.card}>
       <Text style={styles.title}>Perfiles de trabajo</Text>
 
       {/* Selección de perfil */}
@@ -113,24 +121,30 @@ export default function SalaryConfigScreen() {
         value={editingId}
       >
         {jobs.map(job => (
-          <RadioButton.Item
-            key={job.id}
-            value={job.id}
-            label={job.name || `Perfil ${job.id}`}
-            position="leading"
-            labelStyle={styles.radioLabel}
-            style={styles.radioItem}
-          />
+          <View key={job.id} style={styles.jobRow}>
+            <MaterialCommunityIcons name="circle" size={12} color={jobColor(jobs, job.id)} style={styles.jobDot} />
+            <View style={styles.flexOnly}>
+              <RadioButton.Item
+                value={job.id}
+                label={job.name || `Perfil ${job.id}`}
+                position="trailing"
+                labelStyle={styles.radioLabel}
+                style={styles.radioItem}
+              />
+            </View>
+          </View>
         ))}
       </RadioButton.Group>
 
       <Button
         mode="outlined"
         onPress={() => setEditingId(null)}
+        icon="plus"
         style={styles.newButton}
       >
-        + Nuevo perfil
+        Nuevo perfil
       </Button>
+      </View>
 
       <Formik
         enableReinitialize
@@ -167,7 +181,8 @@ export default function SalaryConfigScreen() {
           touched,
           setFieldValue
         }) => (
-          <View style={styles.form}>
+          <View style={[styles.card, styles.form]}>
+            <Text style={styles.title}>{editingId ? `Editar «${currentJob?.name || ''}»` : 'Nuevo perfil'}</Text>
 
             <TextInput
               label="Nombre del perfil (p. ej. Hospital, Bar…)"
@@ -226,9 +241,10 @@ export default function SalaryConfigScreen() {
                   <Button
                     mode="outlined"
                     onPress={() => push({ description:'', amount:'' })}
+                    icon="plus"
                     style={styles.addButton}
                   >
-                    + Añadir remuneración
+                    Añadir remuneración
                   </Button>
                 </>
               )}
@@ -281,9 +297,10 @@ export default function SalaryConfigScreen() {
                   <Button
                     mode="outlined"
                     onPress={() => push({ description:'', amount:'' })}
+                    icon="plus"
                     style={styles.addButton}
                   >
-                    + Añadir deducción
+                    Añadir deducción
                   </Button>
                 </>
               )}
@@ -318,9 +335,10 @@ export default function SalaryConfigScreen() {
                   <Button
                     mode="outlined"
                     onPress={() => push({ description:'', amount:'' })}
+                    icon="plus"
                     style={styles.addButton}
                   >
-                    + Añadir concepto
+                    Añadir concepto
                   </Button>
                 </>
               )}
@@ -338,7 +356,7 @@ export default function SalaryConfigScreen() {
                 mode="text"
                 onPress={() => setConfirmDelete(true)}
                 style={styles.deleteButton}
-                textColor="#DC2626"
+                textColor={theme.colors.error}
               >
                 Eliminar perfil
               </Button>
@@ -362,7 +380,7 @@ export default function SalaryConfigScreen() {
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setConfirmDelete(false)}>Cancelar</Button>
-            <Button textColor="#DC2626" onPress={handleDelete}>Eliminar</Button>
+            <Button textColor={theme.colors.error} onPress={handleDelete}>Eliminar</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -372,27 +390,31 @@ export default function SalaryConfigScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen:          { flex:1, backgroundColor:'#fff' },
+const useStyles = makeStyles(t => ({
+  screen:          { flex:1, backgroundColor: t.colors.background },
   container:       { padding:16, paddingBottom:32 },
-  title:           { fontSize:18, fontWeight:'600', marginBottom:12 },
-  radioItem:       { paddingVertical:2 },
-  radioLabel:      { textAlign:'left' },
-  newButton:       { marginVertical:12 },
-  form:            { marginTop:8 },
+  card:            { ...cardStyle(t), padding:16 },
+  title:           { fontFamily: font.semibold, fontSize:17, color: t.colors.onSurface, marginBottom:8 },
+  jobRow:          { flexDirection:'row', alignItems:'center' },
+  jobDot:          { marginRight: 4 },
+  flexOnly:        { flex:1 },
+  radioItem:       { paddingVertical:2, paddingHorizontal:8 },
+  radioLabel:      { textAlign:'left', fontFamily: font.medium },
+  newButton:       { marginTop:8, alignSelf:'flex-start', borderRadius:12 },
+  form:            { marginTop:16 },
 
-  blockTitle:      { fontSize:16, fontWeight:'600', marginTop:16 },
-  subTitle:        { fontSize:14, fontWeight:'500', marginVertical:8 },
+  blockTitle:      { fontFamily: font.semibold, fontSize:13, color: t.colors.muted, textTransform:'uppercase', letterSpacing:0.8, marginTop:20, marginBottom:8 },
+  subTitle:        { fontFamily: font.medium, fontSize:14, color: t.colors.onSurface, marginVertical:8 },
   divider:         { marginVertical:8 },
 
-  input:           { marginBottom:8 },
+  input:           { marginBottom:8, backgroundColor: t.colors.surface },
   row:             { flexDirection:'row', alignItems:'center', marginBottom:8 },
   flex:            { flex:1, marginRight:8 },
   wide:            { width:80, marginRight:8 },
-  addButton:       { alignSelf:'flex-start', marginBottom:12 },
+  addButton:       { alignSelf:'flex-start', marginBottom:12, borderRadius:12 },
 
-  error:           { color:'red', marginBottom:8, marginLeft:4 },
-  hint:            { color:'#6B7280', fontSize:13, marginBottom:8 },
-  saveButton:      { marginTop:12 },
+  error:           { fontFamily: font.regular, color: t.colors.error, marginBottom:8, marginLeft:4 },
+  hint:            { fontFamily: font.regular, color: t.colors.muted, fontSize:13, marginBottom:8 },
+  saveButton:      { marginTop:16, borderRadius:14 },
   deleteButton:    { marginTop:8 }
-})
+}))

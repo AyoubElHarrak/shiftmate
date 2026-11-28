@@ -4,9 +4,10 @@
 // deducciones y neto) por perfil de trabajo o de todos juntos.
 
 import React, { useContext, useState, useMemo } from 'react'
-import { View, StyleSheet, ScrollView, Platform } from 'react-native'
+import { View, ScrollView, Platform } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Text, Button, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput } from 'react-native-paper'
+import { Text, Button, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput, useTheme } from 'react-native-paper'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 import {
   startOfMonth,
   startOfWeek,
@@ -25,6 +26,8 @@ import { generateCsv, generateYearCsv } from '../utils/export'
 import { calcPayroll, calcYear, goalProgress } from '../utils/payroll'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
+import ScreenHeader from '../components/ScreenHeader'
+import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 const ALL = 'todos'
 export const eur = n => `${(n || 0).toFixed(2).replace('.', ',')} €`
@@ -32,6 +35,7 @@ const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
 export const hrs = n => `${(n || 0).toFixed(2).replace('.', ',')} h`
 
 function Row({ label, value, strong, negative, muted }) {
+  const styles = useStyles()
   return (
     <View style={styles.row}>
       <Text style={[styles.rowLabel, strong && styles.strong, muted && styles.muted]}>{label}</Text>
@@ -44,6 +48,8 @@ function Row({ label, value, strong, negative, muted }) {
 
 export default function SummaryScreen() {
   const insets = useSafeAreaInsets()
+  const theme  = useTheme()
+  const styles = useStyles()
   const { entries = [], jobs = [], holidays = [], settings = {}, setMonthlyGoal } = useContext(AppContext)
 
   const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
@@ -96,11 +102,14 @@ export default function SummaryScreen() {
     }
   }
 
+  const barColor = jobFilter === ALL ? undefined : jobColor(jobs, jobFilter)
+
   const weekTitle = `${format(weekStart, 'd MMM', { locale: es })} – ${format(addDays(weekStart, 6), 'd MMM', { locale: es })}`
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={styles.container}>
+      <ScreenHeader title="Resumen" subtitle="Horas y nómina estimada" />
       {jobs.length > 1 && (
         <View style={styles.chips}>
           {[{ id: ALL, name: 'Todos' }, ...jobs].map(j => (
@@ -108,6 +117,7 @@ export default function SummaryScreen() {
               key={j.id}
               selected={jobFilter === j.id}
               showSelectedOverlay
+              icon={j.id === ALL ? undefined : ({ size }) => <MaterialCommunityIcons name="circle" size={size - 6} color={jobColor(jobs, j.id)} />}
               onPress={() => setJobFilter(j.id)}
               accessibilityLabel={`Filtrar: ${j.name || `Perfil ${j.id}`}`}
               style={styles.chip}
@@ -119,18 +129,31 @@ export default function SummaryScreen() {
       )}
 
       {/* Semana */}
+      <Text style={styles.section}>Semana</Text>
       <HoursBarChart
         testID="week-chart"
         title={weekTitle}
         bars={weekBars(weekEntries, weekStart)}
         onPrev={() => setWeekStart(w => addWeeks(w, -1))}
         onNext={() => setWeekStart(w => addWeeks(w, 1))}
+        color={barColor}
       />
       <View style={styles.card} testID="week-totals">
-        <Row label="Horas" value={hrs(week.total.hours.total)} />
+        <View style={styles.kpis}>
+          <View style={styles.kpi}>
+            <Text style={styles.kpiValue}>{hrs(week.total.hours.total)}</Text>
+            <Text style={styles.kpiLabel}>Horas</Text>
+          </View>
+          <View style={styles.kpi}>
+            <Text style={styles.kpiValue}>{eur(week.total.gross)}</Text>
+            <Text style={styles.kpiLabel}>Bruto</Text>
+          </View>
+          <View style={styles.kpi}>
+            <Text style={[styles.kpiValue, styles.kpiAccent]}>{eur(week.total.net)}</Text>
+            <Text style={styles.kpiLabel}>Neto estimado</Text>
+          </View>
+        </View>
         {week.total.hours.overtime > 0 && <Row label="Horas extra" value={hrs(week.total.hours.overtime)} muted />}
-        <Row label="Bruto" value={eur(week.total.gross)} />
-        <Row label="Neto estimado" value={eur(week.total.net)} strong />
       </View>
 
       <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
@@ -138,15 +161,16 @@ export default function SummaryScreen() {
         Exportar CSV de la semana
       </Button>
 
-      <Divider style={styles.divider} />
 
       {/* Mes */}
+      <Text style={styles.section}>Mes</Text>
       <HoursBarChart
         testID="month-chart"
         title={capitalize(format(monthStart, 'MMMM yyyy', { locale: es }))}
         bars={monthBars(monthEntries, monthStart)}
         onPrev={() => setMonthStart(d => addMonths(d, -1))}
         onNext={() => setMonthStart(d => addMonths(d, 1))}
+        color={barColor}
       />
 
       <View style={styles.card} testID="month-goal">
@@ -154,10 +178,10 @@ export default function SummaryScreen() {
           <>
             <View style={styles.row}>
               <Text style={styles.strong}>Objetivo del mes</Text>
-              <Text>{fmtGoal(goal.type, goal.current)} de {fmtGoal(goal.type, goal.target)}</Text>
+              <Text style={styles.rowValue}>{fmtGoal(goal.type, goal.current)} de {fmtGoal(goal.type, goal.target)}</Text>
             </View>
             <View style={styles.progress}>
-              <ProgressBar progress={goal.ratio} color={goal.ratio >= 1 ? '#16A34A' : '#3B82F6'} style={styles.progressBar} />
+              <ProgressBar progress={goal.ratio} color={goal.ratio >= 1 ? theme.colors.success : theme.colors.primary} style={styles.progressBar} />
             </View>
             <Text style={styles.hint}>
               {goal.remaining > 0 ? `Faltan ${fmtGoal(goal.type, goal.remaining)} (${Math.round(goal.ratio * 100)} %)` : '¡Objetivo cumplido!'}
@@ -174,6 +198,9 @@ export default function SummaryScreen() {
 
       <View style={styles.card} testID="month-payroll">
         <Text style={styles.cardTitle}>Nómina estimada</Text>
+        <Text style={styles.bigNet}>{eur(m.net)}</Text>
+        <Text style={styles.bigNetLabel}>Neto estimado del mes</Text>
+        <Divider style={styles.innerDivider} />
         <Row label="Horas normales" value={hrs(m.hours.normal)} muted />
         <Row label="Horas nocturnas" value={hrs(m.hours.night)} muted />
         <Row label="Horas festivas" value={hrs(m.hours.holiday)} muted />
@@ -214,15 +241,16 @@ export default function SummaryScreen() {
         Exportar CSV del mes
       </Button>
 
-      <Divider style={styles.divider} />
 
       {/* Año */}
+      <Text style={styles.section}>Año</Text>
       <HoursBarChart
         testID="year-chart"
         title={`Año ${year}`}
         bars={yearData.months}
         onPrev={() => setYear(v => v - 1)}
         onNext={() => setYear(v => v + 1)}
+        color={barColor}
       />
       <View style={styles.card} testID="year-totals">
         <Row label="Horas" value={hrs(y.hours.total)} />
@@ -278,25 +306,32 @@ export default function SummaryScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen:       { flex: 1, backgroundColor: '#fff' },
+const useStyles = makeStyles(t => ({
+  screen:       { flex: 1, backgroundColor: t.colors.background },
   container:    { padding: 16, paddingBottom: 32 },
-  chips:        { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
+  section:      { fontFamily: font.semibold, fontSize: 13, color: t.colors.muted, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 12, marginBottom: 8 },
+  chips:        { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
   chip:         { marginRight: 8, marginBottom: 8 },
-  card:         { backgroundColor: '#F3F4F6', borderRadius: 8, padding: 12, marginBottom: 12 },
-  cardTitle:    { fontSize: 15, fontWeight: '600', marginBottom: 8 },
-  row:          { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
-  rowLabel:     { color: '#374151', flexShrink: 1, marginRight: 8 },
-  rowValue:     { color: '#111827', fontVariant: ['tabular-nums'] },
-  strong:       { fontWeight: '700', color: '#111827' },
-  negative:     { color: '#B91C1C' },
-  muted:        { color: '#6B7280', fontSize: 13 },
-  innerDivider: { marginVertical: 6 },
-  divider:      { marginVertical: 12 },
-  exportBtn:    { marginBottom: 8 },
-  hint:         { marginTop: 8, color: '#6B7280', fontSize: 13 },
-  progress:     { height: 8, borderRadius: 4, marginTop: 8, overflow: 'hidden' },
-  progressBar:  { height: 8 },
+  card:         { ...cardStyle(t), padding: 16, marginBottom: 12 },
+  cardTitle:    { fontFamily: font.semibold, fontSize: 15, color: t.colors.onSurface, marginBottom: 6 },
+  bigNet:       { fontFamily: font.bold, fontSize: 32, color: t.colors.primary, fontVariant: ['tabular-nums'] },
+  bigNetLabel:  { fontFamily: font.regular, fontSize: 13, color: t.colors.muted, marginBottom: 4 },
+  kpis:         { flexDirection: 'row' },
+  kpi:          { flex: 1 },
+  kpiValue:     { fontFamily: font.bold, fontSize: 17, color: t.colors.onSurface, fontVariant: ['tabular-nums'] },
+  kpiAccent:    { color: t.colors.primary },
+  kpiLabel:     { fontFamily: font.regular, fontSize: 12, color: t.colors.muted, marginTop: 2 },
+  row:          { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
+  rowLabel:     { fontFamily: font.regular, color: t.colors.onSurfaceVariant, flexShrink: 1, marginRight: 8 },
+  rowValue:     { fontFamily: font.medium, color: t.colors.onSurface, fontVariant: ['tabular-nums'] },
+  strong:       { fontFamily: font.bold, color: t.colors.onSurface },
+  negative:     { color: t.colors.error },
+  muted:        { color: t.colors.muted, fontSize: 13 },
+  innerDivider: { marginVertical: 8 },
+  exportBtn:    { marginBottom: 12, borderRadius: 14 },
+  hint:         { fontFamily: font.regular, marginTop: 8, color: t.colors.muted, fontSize: 13 },
+  progress:     { height: 8, borderRadius: 4, marginTop: 10, overflow: 'hidden' },
+  progressBar:  { height: 8, backgroundColor: t.colors.track },
   goalBtn:      { alignSelf: 'flex-end' },
   segmented:    { marginBottom: 12 }
-})
+}))

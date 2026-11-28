@@ -2,6 +2,7 @@
 
 import React, { useEffect, useContext } from 'react'
 import { View, Image, StyleSheet, ActivityIndicator } from 'react-native'
+import { useTheme } from 'react-native-paper'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { AppContext } from '../context/AppContext'
 
@@ -11,6 +12,7 @@ const MIN_SPLASH_MS = 600
 // y va a la bienvenida la primera vez, o directamente a la app.
 export default function SplashScreen({ navigation }) {
   const { loaded } = useContext(AppContext)
+  const theme = useTheme()
 
   useEffect(() => {
     if (!loaded) return
@@ -27,12 +29,12 @@ export default function SplashScreen({ navigation }) {
   }, [loaded, navigation])
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Image
         source={require('../../assets/splash.png')}
         style={styles.logo}
       />
-      <ActivityIndicator size="large" color="#3B82F6" style={{ marginTop: 16 }} />
+      <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 16 }} />
     </View>
   )
 }
@@ -41,8 +43,7 @@ const styles = StyleSheet.create({
   container: {
     flex:           1,
     alignItems:     'center',
-    justifyContent: 'center',
-    backgroundColor:'#fff'
+    justifyContent: 'center'
   },
   logo: {
     width:      200,

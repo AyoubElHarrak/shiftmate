@@ -4,12 +4,13 @@
 // 'hasOnboarded' y se va a la app; si aún no hay perfiles, a Configurar.
 
 import React, { useContext, useState } from 'react'
-import { View, StyleSheet } from 'react-native'
+import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Button, Text } from 'react-native-paper'
+import { Button, Text, useTheme } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { AppContext } from '../context/AppContext'
+import { font, makeStyles } from '../theme'
 
 const SLIDES = [
   {
@@ -31,6 +32,8 @@ const SLIDES = [
 
 export default function OnboardingScreen({ navigation }) {
   const insets = useSafeAreaInsets()
+  const theme  = useTheme()
+  const styles = useStyles()
   const { jobs } = useContext(AppContext)
   const [index, setIndex] = useState(0)
   const slide = SLIDES[index]
@@ -47,14 +50,16 @@ export default function OnboardingScreen({ navigation }) {
         {!last && <Button onPress={finish}>Saltar</Button>}
       </View>
       <View style={styles.body}>
-        <MaterialCommunityIcons name={slide.icon} size={96} color="#3B82F6" />
+        <View style={styles.iconCircle}>
+          <MaterialCommunityIcons name={slide.icon} size={72} color={theme.colors.primary} />
+        </View>
         <Text style={styles.title}>{slide.title}</Text>
         <Text style={styles.text}>{slide.text}</Text>
       </View>
       <View style={styles.dots}>
         {SLIDES.map((_, i) => <View key={i} style={[styles.dot, i === index && styles.dotActive]} />)}
       </View>
-      <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent}
+      <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} labelStyle={styles.buttonLabel}
         onPress={() => (last ? finish() : setIndex(i => i + 1))}>
         {last ? 'Comenzar' : 'Siguiente'}
       </Button>
@@ -62,15 +67,17 @@ export default function OnboardingScreen({ navigation }) {
   )
 }
 
-const styles = StyleSheet.create({
-  container:     { flex: 1, padding: 24, backgroundColor: '#fff' },
+const useStyles = makeStyles(t => ({
+  container:     { flex: 1, padding: 24, backgroundColor: t.colors.background },
   top:           { height: 48, alignItems: 'flex-end', justifyContent: 'center' },
   body:          { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title:         { fontSize: 24, fontWeight: '600', textAlign: 'center', marginTop: 24, marginBottom: 12 },
-  text:          { fontSize: 16, textAlign: 'center', color: '#4B5563', lineHeight: 22, maxWidth: 360 },
+  iconCircle:    { width: 148, height: 148, borderRadius: 74, backgroundColor: t.colors.primaryContainer, alignItems: 'center', justifyContent: 'center' },
+  title:         { fontFamily: font.bold, fontSize: 28, lineHeight: 34, color: t.colors.onSurface, textAlign: 'center', marginTop: 32, marginBottom: 12, letterSpacing: -0.5 },
+  text:          { fontFamily: font.regular, fontSize: 16, textAlign: 'center', color: t.colors.onSurfaceVariant, lineHeight: 24, maxWidth: 360 },
   dots:          { flexDirection: 'row', justifyContent: 'center', marginBottom: 24 },
-  dot:           { width: 8, height: 8, borderRadius: 4, backgroundColor: '#D1D5DB', marginHorizontal: 4 },
-  dotActive:     { backgroundColor: '#3B82F6', width: 20 },
-  button:        { marginBottom: 24, borderRadius: 28 },
-  buttonContent: { height: 52 }
-})
+  dot:           { width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.outline, marginHorizontal: 4 },
+  dotActive:     { backgroundColor: t.colors.primary, width: 24 },
+  button:        { marginBottom: 24, borderRadius: 16 },
+  buttonContent: { height: 56 },
+  buttonLabel:   { fontFamily: font.semibold, fontSize: 16 }
+}))
