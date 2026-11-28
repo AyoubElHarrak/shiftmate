@@ -71,3 +71,9 @@ test('sanitizePayslips descarta datos raros', () => {
   })).toEqual({ '2025-03': { h: { net: 900.5 } } })
   expect(sanitizePayslips('x')).toEqual({})
 })
+
+test('guarda el % de IRPF de la nómina si es válido', () => {
+  const { sanitizePayslips } = require('../payslips')
+  expect(sanitizePayslips({ '2026-11': { a: { net: 1000, irpf: '12,5' }, b: { net: 900, irpf: 150 } } }))
+    .toEqual({ '2026-11': { a: { net: 1000, irpf: 12.5 }, b: { net: 900 } } })
+})

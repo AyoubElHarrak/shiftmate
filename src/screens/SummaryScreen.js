@@ -28,6 +28,7 @@ import { calcPayroll, calcYear, goalProgress, grossComposition, NO_JOB } from '.
 import PayCompositionChart from '../components/PayCompositionChart'
 import PayrollSimulator from '../components/PayrollSimulator'
 import { monthComparison, yearComparison } from '../utils/payslips'
+import { applyAutoIrpf, compareWithholding } from '../utils/irpf'
 import { buildMonthReport } from '../utils/report'
 import { vacationBalance } from '../utils/absences'
 import { shareReportPdf } from '../utils/sharePdf'
@@ -122,11 +123,20 @@ export default function SummaryScreen() {
     () => yearComparison(entries, jobs, holidays, year, payslips, onlyJob),
     [entries, jobs, holidays, year, payslips, onlyJob]
   )
+  // IRPF calculado de cada perfil (aunque tenga el % puesto a mano), para
+  // compararlo con el de la nómina real
+  const calcIrpf = useMemo(() => {
+    const out = {}
+    applyAutoIrpf(jobs.map(j => ({ ...j, irpfMode: 'auto' })), { entries, holidays, settings })
+      .forEach(j => { out[j.id] = j.irpfAuto })
+    return out
+  }, [jobs, entries, holidays, settings])
   const openSlip = r => setSlipForm({
     id: r.id,
     name: r.job?.name || '',
     net: r.real ? String(r.real.net).replace('.', ',') : '',
     gross: r.real?.gross != null ? String(r.real.gross).replace('.', ',') : '',
+    irpf: r.real?.irpf != null ? String(r.real.irpf).replace('.', ',') : '',
     exists: !!r.real
   })
   const parseAmount = t => {
@@ -137,7 +147,12 @@ export default function SummaryScreen() {
     const net = parseAmount(slipForm.net)
     if (net === null) return
     const gross = parseAmount(slipForm.gross)
-    savePayslip(monthKey, slipForm.id, gross === null ? { net } : { net, gross })
+    const irpf = parseAmount(slipForm.irpf)
+    savePayslip(monthKey, slipForm.id, {
+      net,
+      ...(gross === null ? {} : { gross }),
+      ...(irpf === null || irpf > 100 ? {} : { irpf })
+    })
     setSlipForm(null)
     setSnack(t('Nómina guardada'))
   }
@@ -380,6 +395,22 @@ export default function SummaryScreen() {
               {c && c.status !== 'match' && !c.cause && (
                 <Text style={styles.hint}>{t('Apunta también el bruto de la nómina para saber de dónde viene la diferencia.')}</Text>
               )}
+              {r.real?.irpf != null && calcIrpf[r.id] && (() => {
+                const auto = calcIrpf[r.id]
+                const w = compareWithholding(r.real.irpf, auto.rate, auto.annualGross)
+                return (
+                  <View testID="irpf-compare">
+                    <Row label="IRPF de la nómina / calculado" value={`${dec(r.real.irpf)} % / ${dec(auto.rate)} %`} muted />
+                    <Text style={[styles.hint, w.status !== 'ok' && { color: w.status === 'low' ? theme.colors.error : theme.colors.primary }]}>
+                      {w.status === 'ok'
+                        ? t('Tu retención de IRPF está bien para tu situación.')
+                        : w.status === 'low'
+                          ? t('Te retienen menos de lo que te toca: en la declaración de la renta probablemente tengas que pagar (unos {n} al año).', { n: eur(w.yearly) })
+                          : t('Te retienen más de lo que te toca: en la declaración de la renta probablemente te devuelvan (unos {n} al año).', { n: eur(w.yearly) })}
+                    </Text>
+                  </View>
+                )
+              })()}
               <Button compact mode="text" icon={r.real ? 'pencil-outline' : 'plus'} style={styles.goalBtn}
                 accessibilityLabel={r.real ? t('Editar nómina real') : t('Apuntar lo cobrado')}
                 onPress={() => openSlip(r)}>
@@ -515,7 +546,16 @@ export default function SummaryScreen() {
             value={slipForm?.gross || ''}
             onChangeText={t => setSlipForm(f => ({ ...f, gross: t.replace(/[^0-9.,]/g, '') }))}
           />
-          <Text style={styles.hint}>{t('El neto es lo que te ingresaron; el bruto aparece en la nómina como «Total devengado».')}</Text>
+          <TextInput
+            mode="outlined"
+            label={t('IRPF de la nómina (%, opcional)')}
+            accessibilityLabel={t('Porcentaje de IRPF de la nómina')}
+            keyboardType="decimal-pad"
+            value={slipForm?.irpf || ''}
+            onChangeText={t => setSlipForm(f => ({ ...f, irpf: t.replace(/[^0-9.,]/g, '') }))}
+            style={styles.slipInputTop}
+          />
+          <Text style={styles.hint}>{t('El neto es lo que te ingresaron; el bruto aparece en la nómina como «Total devengado». El % de IRPF viene junto a la retención.')}</Text>
         </Dialog.Content>
         <Dialog.Actions>
           {slipForm?.exists && (
@@ -566,6 +606,7 @@ const useStyles = makeStyles(t => ({
   slipStatus:   { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
   slipStatusText: { fontFamily: font.semibold, marginLeft: 6, flexShrink: 1 },
   slipInput:    { marginBottom: 8 },
+  slipInputTop: { marginTop: 8 },
   hint:         { fontFamily: font.regular, marginTop: 8, color: t.colors.muted, fontSize: 13 },
   progress:     { height: 8, borderRadius: 4, marginTop: 10, overflow: 'hidden' },
   progressBar:  { height: 8, backgroundColor: t.colors.track },

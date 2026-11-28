@@ -63,6 +63,7 @@ export function parseBackup(text) {
     ...(isObj(s.vacation) ? { vacation: s.vacation } : {}),
     ...(isObj(s.roster) ? { roster: s.roster } : {}),
     ...(isObj(s.reminder) ? { reminder: s.reminder } : {}),
+    ...(isObj(s.taxProfile) ? { taxProfile: s.taxProfile } : {}),
     ...(typeof s.language === 'string' ? { language: s.language } : {})
   }
   const absences = sanitizeAbsences(raw.absences)

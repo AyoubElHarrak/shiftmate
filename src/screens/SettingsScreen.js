@@ -14,6 +14,7 @@ import ReminderSettings from '../components/ReminderSettings'
 import { makeStyles } from '../theme'
 import { useT } from '../i18n'
 import LanguageSettings from '../components/LanguageSettings'
+import TaxSettings from '../components/TaxSettings'
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets()
@@ -22,10 +23,11 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <ScreenHeader title={t('Configurar')} subtitle={t('Idioma, festivos, vacaciones, avisos y copias')} />
+        <ScreenHeader title={t('Configurar')} subtitle={t('Idioma, festivos, vacaciones, IRPF, avisos y copias')} />
         <LanguageSettings />
         <HolidaySettings />
         <VacationSettings />
+        <TaxSettings />
         <ReminderSettings />
         <BackupSettings />
       </ScrollView>

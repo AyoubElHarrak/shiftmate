@@ -69,3 +69,9 @@ test('la copia incluye los turnos planificados', () => {
   expect(r.data.planned).toEqual([planned[0]])
   expect(parseBackup(buildBackup({ entries: [], jobs: [] })).data.planned).toEqual([])
 })
+
+test('la copia conserva los datos para el IRPF', () => {
+  const { buildBackup, parseBackup } = require('../backup')
+  const r = parseBackup(buildBackup({ settings: { taxProfile: { situation: 2, children: [{ birthYear: 2020 }] } } }))
+  expect(r.data.settings.taxProfile.situation).toBe(2)
+})

@@ -11,6 +11,7 @@ import { openShift, closeShift } from '../utils/shifts'
 import { markDays, clearDays, sanitizeAbsences } from '../utils/absences'
 import { sanitizePayslips, setPayslip } from '../utils/payslips'
 import { setLanguage, setMoneyHidden } from '../i18n'
+import { applyAutoIrpf } from '../utils/irpf'
 import { sanitizePlanned, withoutOverlapping, addPlannedShifts, confirmPlanned as confirmPlannedList } from '../utils/planned'
 
 export const AppContext = createContext()
@@ -36,7 +37,7 @@ export const migrateEntries = list =>
 
 export function AppProvider({ children }) {
   const [entries, setEntries]               = useState([])
-  const [jobs, setJobs]                     = useState([])
+  const [rawJobs, setJobs]                  = useState([])
   const [holidaysByYear, setHolidaysByYear] = useState({})
   const [activeShift, setActiveShift]       = useState(null)
   const [settings, setSettings]             = useState({ region: null, customHolidays: [] })
@@ -84,8 +85,8 @@ export function AppProvider({ children }) {
   }, [entries, loaded])
 
   useEffect(() => {
-    if (loaded) AsyncStorage.setItem(JOBS_KEY, JSON.stringify(jobs))
-  }, [jobs, loaded])
+    if (loaded) AsyncStorage.setItem(JOBS_KEY, JSON.stringify(rawJobs))
+  }, [rawJobs, loaded])
 
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(HOLIDAYS_KEY, JSON.stringify(holidaysByYear))
@@ -138,6 +139,14 @@ export function AppProvider({ children }) {
   // …y solo las fechas, que es lo que usan los cálculos.
   const holidays = useMemo(() => holidayList.map(h => h.date), [holidayList])
 
+  // Perfiles para los cálculos: con «IRPF calculado», el % sale de tu
+  // situación personal y del bruto anual previsto (ver utils/irpf.js).
+  // Perfil edita rawJobs, que es lo que se guarda.
+  const jobs = useMemo(
+    () => applyAutoIrpf(rawJobs, { entries, holidays, settings }),
+    [rawJobs, entries, holidays, settings]
+  )
+
   const setRegion = region => setSettings(s => ({ ...s, region }))
   const setMonthlyGoal = monthlyGoal => setSettings(s => ({ ...s, monthlyGoal }))
   const addCustomHoliday = h => setSettings(s => ({
@@ -149,6 +158,7 @@ export function AppProvider({ children }) {
   const setRosterConfig = roster => setSettings(s => ({ ...s, roster }))
   const setLanguagePref = language => setSettings(s => ({ ...s, language }))
   const setReminderConfig = reminder => setSettings(s => ({ ...s, reminder }))
+  const setTaxProfile = taxProfile => setSettings(s => ({ ...s, taxProfile }))
   const toggleHideMoney = () => setSettings(s => ({ ...s, hideMoney: !s.hideMoney }))
   // Avisos para fichar descartados (solo mientras la app está abierta)
   const [dismissedReminders, setDismissed] = useState([])
@@ -228,6 +238,7 @@ export function AppProvider({ children }) {
       loaded,
       entries,
       jobs,
+      rawJobs,
       holidays,
       holidayList,
       settings,
@@ -241,6 +252,7 @@ export function AppProvider({ children }) {
       setVacationConfig,
       setRosterConfig,
       setReminderConfig,
+      setTaxProfile,
       setLanguagePref,
       language: settings.language,
       hideMoney: !!settings.hideMoney,
