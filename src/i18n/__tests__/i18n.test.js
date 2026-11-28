@@ -10,7 +10,7 @@ test('traduce y sustituye parámetros; sin traducción queda en español', () =>
   setLanguage('es')
   expect(t('Te quedan {n} días de vacaciones', { n: 3 })).toBe('Te quedan 3 días de vacaciones')
   setLanguage('en')
-  expect(t('Te quedan {n} días de vacaciones', { n: 3 })).toBe('You have 3 holiday days left')
+  expect(t('Te quedan {n} días de vacaciones', { n: 3 })).toBe('You have 3 days of annual leave left')
   expect(t('Texto sin traducir')).toBe('Texto sin traducir')
   setLanguage('ca')
   expect(t('Calendario')).toBe('Calendari')
