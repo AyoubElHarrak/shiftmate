@@ -44,10 +44,12 @@ export function findOverlap(shift, entries) {
   })
 }
 
-/** Duración de un turno en horas. */
+/** Horas pagadas de un turno (duración menos el descanso no retribuido). */
 export function shiftHours(shift) {
   const [s, e] = normalizeShift(shift.start, shift.end)
-  return (e - s) / 3600000
+  const mins = (e - s) / 60000
+  const brk = Math.min(Math.max(0, Number(shift.breakMinutes) || 0), mins)
+  return (mins - brk) / 60
 }
 
 /** 'HH:mm–HH:mm' de un turno. */

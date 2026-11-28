@@ -10,7 +10,7 @@
 //   2. Un resumen por perfil y total: bruto, deducciones y neto.
 
 import { format, parseISO } from 'date-fns'
-import { splitShiftMinutes, normalizeShift } from './calculations'
+import { paidShiftMinutes, normalizeShift } from './calculations'
 import { calcPayroll, calcJobPayroll } from './payroll'
 import { jobForShift } from './shifts'
 
@@ -46,13 +46,13 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
   const lines = [line([
     'Fecha', 'Perfil', 'Entrada', 'Salida',
     'Horas', 'Horas normales', 'Horas nocturnas', 'Horas festivas',
-    'Base (€)', 'Plus nocturnidad (€)', 'Plus festivos (€)', 'Bruto (€)', 'Nota'
+    'Base (€)', 'Plus nocturnidad (€)', 'Plus festivos (€)', 'Bruto (€)', 'Descanso (min)', 'Nota'
   ])]
 
   for (const e of list) {
     const job = jobForShift(e, jobs) || {}
     const [start, end] = normalizeShift(e.start, e.end)
-    const m = splitShiftMinutes(e.start, e.end, holidays)
+    const m = paidShiftMinutes(e, holidays)
     const { pay } = calcJobPayroll([e], job, holidays)
     lines.push(line([
       format(start, 'dd/MM/yyyy'),
@@ -67,6 +67,7 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
       dec(pay.night),
       dec(pay.holiday),
       dec(pay.total),
+      String(Number(e.breakMinutes) || 0),
       csvField(e.note || '')
     ]))
   }

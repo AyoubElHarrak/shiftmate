@@ -68,3 +68,26 @@ describe('calcSummary', () => {
     expect(calcSummary([{ start: at(2025, 3, 3, 8) }]).hours.total).toBe(0)
   })
 })
+
+describe('descansos no retribuidos', () => {
+  const { paidShiftMinutes } = require('../calculations')
+
+  test('se restan en proporción de cada tipo de hora', () => {
+    // 20:00–04:00: 2 h normales + 6 h nocturnas; 60 min de descanso → 7 h
+    const m = paidShiftMinutes({ start: at(2025, 3, 3, 20), end: at(2025, 3, 4, 4), breakMinutes: 60 }, [])
+    expect(m.totalMins).toBe(420)
+    expect(m.normalMins).toBe(105)
+    expect(m.nightMins).toBe(315)
+  })
+
+  test('calcSummary paga solo el tiempo trabajado', () => {
+    const r = calcSummary([{ start: at(2025, 3, 3, 8), end: at(2025, 3, 3, 16), breakMinutes: 30 }], { hourlyRate: 10 })
+    expect(r.hours.total).toBe(7.5)
+    expect(r.pay.total).toBe(75)
+  })
+
+  test('un descanso mayor que el turno deja 0, y negativo se ignora', () => {
+    expect(paidShiftMinutes({ start: at(2025, 3, 3, 8), end: at(2025, 3, 3, 9), breakMinutes: 90 }).totalMins).toBe(0)
+    expect(paidShiftMinutes({ start: at(2025, 3, 3, 8), end: at(2025, 3, 3, 9), breakMinutes: -5 }).totalMins).toBe(60)
+  })
+})

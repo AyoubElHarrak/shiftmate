@@ -19,6 +19,7 @@
 - **Neto** = bruto − (IRPF + SS + otras deducciones) % del bruto + otros conceptos.
 - Los importes mensuales fijos (conceptos extra y otros conceptos) solo se suman en el resumen del mes y a los perfiles con algún turno ese mes.
 - Los turnos sin perfil usan el primer perfil.
+- Los **descansos no retribuidos** de un turno se restan de sus horas, en proporción entre normales, nocturnas y festivas.
 
 Es una **estimación**: una nómina real puede tener prorratas, topes de cotización y otros conceptos.
 

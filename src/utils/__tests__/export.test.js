@@ -18,7 +18,7 @@ test('formato para Excel en español: BOM, «;», CRLF y coma decimal', () => {
   expect(csv).toContain('\r\n')
   const [header, row] = parse(csv)
   expect(header[0]).toBe('Fecha')
-  expect(row).toEqual(['03/03/2025', 'Bar', '08:00', '12:00', '4,00', '4,00', '0,00', '0,00', '36,00', '0,00', '0,00', '36,00', ''])
+  expect(row).toEqual(['03/03/2025', 'Bar', '08:00', '12:00', '4,00', '4,00', '0,00', '0,00', '36,00', '0,00', '0,00', '36,00', '0', ''])
 })
 
 test('fila por turno con desglose de horas e importes y su perfil', () => {
@@ -29,7 +29,7 @@ test('fila por turno con desglose de horas e importes y su perfil', () => {
   // nombre con «;» va entre comillas: al partir por ; se separa, así que
   // comprobamos sobre la línea completa
   const line = csv.split('\r\n')[1]
-  expect(line).toBe('30/04/2025;"Hospital; urgencias";20:00;04:00;8,00;2,00;6,00;4,00;80,00;12,00;20,00;112,00;')
+  expect(line).toBe('30/04/2025;"Hospital; urgencias";20:00;04:00;8,00;2,00;6,00;4,00;80,00;12,00;20,00;112,00;0;')
   expect(rows.length).toBeGreaterThan(2)
 })
 
@@ -72,5 +72,10 @@ test('sin turnos: solo cabeceras', () => {
 
 test('nota del turno en la última columna, escapada', () => {
   const csv = generateCsv([{ ...shift('2025-03-03', 8, 12, 'b'), note: 'Cubrí a Ana; salí tarde' }], jobs)
-  expect(csv.split('\r\n')[1].endsWith(';"Cubrí a Ana; salí tarde"')).toBe(true)
+  expect(csv.split('\r\n')[1].endsWith(';0;"Cubrí a Ana; salí tarde"')).toBe(true)
+})
+
+test('descanso: columna en minutos y horas/importes ya descontados', () => {
+  const csv = generateCsv([{ ...shift('2025-03-03', 8, 16, 'b'), breakMinutes: 30 }], jobs)
+  expect(csv.split('\r\n')[1]).toBe('03/03/2025;Bar;08:00;16:00;7,50;7,50;0,00;0,00;67,50;0,00;0,00;67,50;30;')
 })

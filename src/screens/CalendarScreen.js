@@ -98,7 +98,7 @@ export default function CalendarScreen() {
 
   const openNew = () => {
     setFormError('')
-    setForm({ jobId: lastJobId, from: null, to: null, note: '' })
+    setForm({ jobId: lastJobId, from: null, to: null, note: '', breakMinutes: '' })
   }
 
   const openEdit = shift => {
@@ -108,7 +108,8 @@ export default function CalendarScreen() {
       jobId: jobForShift(shift, jobs)?.id,
       from:  hmFromIso(shift.start),
       to:    hmFromIso(shift.end),
-      note:  shift.note || ''
+      note:  shift.note || '',
+      breakMinutes: shift.breakMinutes ? String(shift.breakMinutes) : ''
     })
   }
 
@@ -121,11 +122,21 @@ export default function CalendarScreen() {
       setFormError('La entrada y la salida no pueden ser a la misma hora.')
       return
     }
+    const brk = form.breakMinutes === '' ? 0 : Number(form.breakMinutes)
+    if (!Number.isInteger(brk) || brk < 0) {
+      setFormError('El descanso tiene que ser un número entero de minutos.')
+      return
+    }
     const shift = {
       ...(form.id ? entries.find(e => e.id === form.id) : {}),
       ...buildShift(selectedDay, form.from, form.to),
       jobId: form.jobId || null,
-      note:  form.note?.trim() || undefined
+      note:  form.note?.trim() || undefined,
+      breakMinutes: brk || undefined
+    }
+    if (brk && shiftHours({ ...shift, breakMinutes: 0 }) * 60 <= brk) {
+      setFormError('El descanso no puede durar más que el turno.')
+      return
     }
     const clash = findOverlap(shift, entries)
     if (clash) {
@@ -178,7 +189,7 @@ export default function CalendarScreen() {
             testID="shift-item"
             style={styles.shift}
             title={shiftLabel(shift)}
-            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h${shift.note ? `\n${shift.note}` : ''}`}
+            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h${shift.breakMinutes ? ` (descanso ${shift.breakMinutes} min)` : ''}${shift.note ? `\n${shift.note}` : ''}`}
             descriptionNumberOfLines={3}
             left={props => <List.Icon {...props} icon="clock-outline" />}
             right={() => (
@@ -258,6 +269,15 @@ export default function CalendarScreen() {
               (form.to.hours * 60 + form.to.minutes) < (form.from.hours * 60 + form.from.minutes) && (
               <HelperText type="info" visible>La salida es al día siguiente.</HelperText>
             )}
+            <TextInput
+              mode="outlined"
+              label="Descanso no retribuido (min)"
+              accessibilityLabel="Descanso en minutos"
+              keyboardType="number-pad"
+              value={form?.breakMinutes || ''}
+              onChangeText={t => setForm(f => ({ ...f, breakMinutes: t.replace(/[^0-9]/g, '').slice(0, 4) }))}
+              style={styles.note}
+            />
             <TextInput
               mode="outlined"
               label="Nota (opcional)"
