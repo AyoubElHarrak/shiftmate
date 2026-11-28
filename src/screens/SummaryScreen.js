@@ -35,7 +35,7 @@ function Row({ label, value, strong, negative, muted }) {
     <View style={styles.row}>
       <Text style={[styles.rowLabel, strong && styles.strong, muted && styles.muted]}>{label}</Text>
       <Text style={[styles.rowValue, strong && styles.strong, negative && styles.negative, muted && styles.muted]}>
-        {negative ? '−' : ''}{value}
+        {negative && !/^0,00/.test(value) ? '−' : ''}{value}
       </Text>
     </View>
   )
