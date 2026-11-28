@@ -84,3 +84,25 @@ test('comparar con la nómina real', () => {
   expect(compareWithholding(16.5, 16, 30000).status).toBe('ok')
   expect(compareWithholding(null, 16, 30000)).toBeNull()
 })
+
+test('tablas 2026 comprobadas con el algoritmo oficial (sin cifras por revisar)', () => {
+  expect(tb.review).toEqual([])
+  expect(tb.exclusion).toEqual({ 1: [null, 17644, 18694], 2: [17197, 18130, 19262], 3: [15876, 16342, 16867] })
+  expect(tb.tempMinRate).toBe(2)
+})
+
+test('más de dos descendientes: la base baja 600 €', () => {
+  const children = [{ birthYear: 2010 }, { birthYear: 2012 }, { birthYear: 2014 }]
+  const two = taxProfile({ taxProfile: { situation: 2, birthYear: 1985, children: children.slice(0, 2) } })
+  const three = taxProfile({ taxProfile: { situation: 2, birthYear: 1985, children } })
+  const a = withholdingRate({ annualGross: 40000, profile: two, year: 2026 })
+  const b = withholdingRate({ annualGross: 40000, profile: three, year: 2026 })
+  expect(a.base - b.base).toBeCloseTo(600, 2)
+})
+
+test('contrato temporal: mínimo del 2 %', () => {
+  const temp = { ...single, contract: 'temporal' }
+  const r = withholdingRate({ annualGross: 16200, profile: temp, year: 2026 })
+  expect(r.exempt).toBe(false)
+  expect(r.rate).toBeGreaterThanOrEqual(2)
+})

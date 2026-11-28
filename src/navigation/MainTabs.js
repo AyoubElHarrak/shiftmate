@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Platform, StyleSheet } from 'react-native'
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
+import { createBottomTabNavigator, BottomTabBar } from '@react-navigation/bottom-tabs'
 import { MaterialCommunityIcons }    from '@expo/vector-icons'
 import { useTheme } from 'react-native-paper'
 
@@ -13,6 +13,7 @@ import ProfileScreen       from '../screens/ProfileScreen'
 import SettingsScreen      from '../screens/SettingsScreen'
 import { font } from '../theme'
 import { useT } from '../i18n'
+import GuideBar from '../components/GuideBar'
 
 const Tab = createBottomTabNavigator()
 
@@ -31,6 +32,13 @@ export default function MainTabs() {
   return (
     <Tab.Navigator
       initialRouteName="Calendario"
+      // La barra de la guía («¿Qué cosas puedo hacer?») va justo encima de las pestañas
+      tabBar={props => (
+        <>
+          <GuideBar navigation={props.navigation} />
+          <BottomTabBar {...props} />
+        </>
+      )}
       screenOptions={({ route }) => ({
         headerShown: false,
         // Transición suave entre pestañas; las que no se ven no se repintan

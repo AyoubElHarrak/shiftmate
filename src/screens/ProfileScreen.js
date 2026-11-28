@@ -2,7 +2,7 @@
 //
 // Pestaña «Perfil»: perfiles de trabajo con su sueldo, pluses y deducciones.
 
-import React, { useContext, useState } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 import { View, ScrollView, Linking } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -19,7 +19,7 @@ import {
 } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { Formik, FieldArray } from 'formik'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { applyAutoIrpf } from '../utils/irpf'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
@@ -101,6 +101,22 @@ export default function ProfileScreen() {
   const [calculator, setCalculator] = useState(false)
   const [severance, setSeverance] = useState(false)
   const currentJob = jobs.find(j => j.id === editingId)
+
+  // Una guía de «¿Qué cosas puedo hacer?» puede pedir abrir algo de aquí.
+  // El finiquito necesita un perfil: si no hay ninguno elegido, el primero.
+  const route = useRoute()
+  useEffect(() => {
+    const open = route.params?.guideOpen
+    if (!open) return
+    if (open === 'convenio') setPickConvenio(true)
+    if (open === 'calculator') setCalculator(true)
+    if (open === 'severance') {
+      const job = currentJob || jobs[0]
+      if (!job) { setSnack(t('Primero crea tu perfil de trabajo')); return }
+      setEditingId(job.id)
+      setSeverance(true)
+    }
+  }, [route.params?.guideTs])
 
   // Al borrar un perfil, sus turnos pasan a calcularse con el primero que quede.
   const shiftsOfCurrent = currentJob ? entries.filter(e => jobForShift(e, jobs)?.id === currentJob.id).length : 0

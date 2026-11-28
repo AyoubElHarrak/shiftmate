@@ -122,7 +122,9 @@ export function withholdingRate({ annualGross, ssRate, profile, year }) {
   let expenses = tb.otherExpenses
   if (profile.disability === '33') expenses += tb.disabledWorkerExpenses[33]
   if (profile.disability === '65') expenses += tb.disabledWorkerExpenses[65]
-  const base = Math.max(0, netIncome - workReduction(netIncome, tb) - expenses)
+  expenses = Math.min(expenses, netIncome)
+  const many = kids > 2 ? tb.manyChildrenReduction : 0
+  const base = Math.max(0, netIncome - workReduction(netIncome, tb) - expenses - many)
   const minimum = familyMinimum(profile, year, tb)
   let quota = Math.max(0, applyScale(base, tb.scale) - applyScale(Math.min(minimum, base), tb.scale))
   if (R <= tb.capUntil) quota = Math.min(quota, (R - limit) * tb.capRate / 100)

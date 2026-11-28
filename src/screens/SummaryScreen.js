@@ -4,10 +4,11 @@
 // deducciones y neto) por perfil de trabajo o de todos juntos, y comparación
 // con la nómina que se cobró de verdad.
 
-import React, { useContext, useState, useMemo, useEffect } from 'react'
+import React, { useContext, useState, useMemo, useEffect, useRef } from 'react'
+import { useRoute, useNavigation } from '@react-navigation/native'
 import { View, ScrollView, Platform, StyleSheet } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Text, Button, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput, useTheme } from 'react-native-paper'
+import { Text, Button, IconButton, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput, useTheme } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import {
   startOfMonth,
@@ -77,6 +78,23 @@ export default function SummaryScreen() {
   const [goalForm, setGoalForm]     = useState(null) // { type, value } mientras se edita
   const [slipForm, setSlipForm]     = useState(null) // { id, name, net, gross, exists } nómina real
   const [simOpen, setSimOpen]       = useState(false)
+
+  // Una guía de «¿Qué cosas puedo hacer?» puede abrir el simulador o bajar
+  // hasta el mes o el año
+  const route = useRoute()
+  const navigation = useNavigation()
+  const scroll = useRef(null)
+  const sections = useRef({})
+  useEffect(() => {
+    const open = route.params?.guideOpen
+    if (!open) return
+    if (open === 'simulator') { setSimOpen(true); return }
+    const id = setTimeout(() => {
+      const y = sections.current[open]
+      if (y != null) scroll.current?.scrollTo({ y: Math.max(0, y - 8), animated: true })
+    }, 150)
+    return () => clearTimeout(id)
+  }, [route.params?.guideTs])
   // El generador de PDF (web) se carga aparte: lo pedimos ya para tenerlo listo
   useEffect(() => { preloadPdf().catch(() => {}) }, [])
 
@@ -203,8 +221,13 @@ export default function SummaryScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-    <ScrollView contentContainerStyle={styles.container}>
-      <ScreenHeader title={t('Resumen')} subtitle={t('Horas y nómina estimada')} right={<HideMoneyButton />} />
+    <ScrollView ref={scroll} contentContainerStyle={styles.container}>
+      <ScreenHeader title={t('Resumen')} subtitle={t('Horas y nómina estimada')} right={<View style={styles.headerActions}>
+        <IconButton icon="help-circle-outline" mode="contained-tonal" testID="open-guides"
+          accessibilityLabel={t('¿Qué cosas puedo hacer?')}
+          onPress={() => navigation.navigate('Configurar', { guideOpen: 'guides', guideTs: Date.now() })} />
+        <HideMoneyButton />
+      </View>} />
       {jobs.length > 1 && (
         <View style={styles.chips}>
           {[{ id: ALL, name: t('Todos') }, ...jobs].map(j => (
@@ -258,7 +281,8 @@ export default function SummaryScreen() {
 
 
       {/* Mes */}
-      <Text style={styles.section} accessibilityRole="header">{t('Mes')}</Text>
+      <Text style={styles.section} accessibilityRole="header"
+        onLayout={e => { sections.current.month = e.nativeEvent.layout.y }}>{t('Mes')}</Text>
       <HoursBarChart
         testID="month-chart"
         title={monthYear(monthStart)}
@@ -447,7 +471,8 @@ export default function SummaryScreen() {
 
 
       {/* Año */}
-      <Text style={styles.section} accessibilityRole="header">{t('Año')}</Text>
+      <Text style={styles.section} accessibilityRole="header"
+        onLayout={e => { sections.current.year = e.nativeEvent.layout.y }}>{t('Año')}</Text>
       <HoursBarChart
         testID="year-chart"
         title={t('Horas por mes · {year}', { year })}
@@ -590,6 +615,7 @@ export default function SummaryScreen() {
 }
 
 const useStyles = makeStyles(t => ({
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
   screen:       { flex: 1, backgroundColor: t.colors.background },
   container:    { padding: 16, paddingBottom: 32 },
   section:      { fontFamily: font.semibold, fontSize: 13, color: t.colors.muted, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 12, marginBottom: 8 },
