@@ -44,3 +44,16 @@ test('descarta registros mal formados y añade id a turnos antiguos', () => {
   expect(r.data.jobs).toEqual([{ id: 'h', name: 'H' }])
   expect(r.data.settings).toEqual({ region: null, customHolidays: [{ date: '2025-05-15' }] })
 })
+
+test('la copia incluye las ausencias y el ajuste de vacaciones', () => {
+  const full = { ...state, settings: { ...state.settings, vacation: { allowance: 30, mode: 'natural' } },
+    absences: { '2025-08-04': 'vacation', '2025-08-05': 'nope' } }
+  const r = parseBackup(buildBackup(full))
+  expect(r.data.absences).toEqual({ '2025-08-04': 'vacation' })
+  expect(r.data.settings.vacation).toEqual({ allowance: 30, mode: 'natural' })
+})
+
+test('una copia antigua sin ausencias sigue funcionando', () => {
+  const r = parseBackup(buildBackup(state))
+  expect(r.data.absences).toEqual({})
+})

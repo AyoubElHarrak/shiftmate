@@ -8,6 +8,7 @@ import React, { createContext, useState, useEffect, useMemo, useRef } from 'reac
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { fetchHolidays, selectHolidays } from '../utils/holidays'
 import { openShift, closeShift } from '../utils/shifts'
+import { markDays, clearDays, sanitizeAbsences } from '../utils/absences'
 
 export const AppContext = createContext()
 
@@ -18,6 +19,7 @@ const HOLIDAYS_KEY = 'holidaysCacheV2' // { [year]: [{ date, name, global, count
 const OLD_HOLIDAYS_KEY = 'holidaysByYear' // caché antigua (solo fechas nacionales)
 const SETTINGS_KEY = 'settings'        // { region, customHolidays: [{ date, name }] }
 const ACTIVE_KEY   = 'activeShift'    // fichaje en curso { start, jobId } o null
+const ABSENCES_KEY = 'absences'       // { 'yyyy-MM-dd': 'vacation' | 'sick' | 'off' }
 const COUNTRY      = 'ES'
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -34,6 +36,7 @@ export function AppProvider({ children }) {
   const [holidaysByYear, setHolidaysByYear] = useState({})
   const [activeShift, setActiveShift]       = useState(null)
   const [settings, setSettings]             = useState({ region: null, customHolidays: [] })
+  const [absences, setAbsences]             = useState({})
   const [loaded, setLoaded]                 = useState(false)
   const fetchingYears = useRef(new Set())
 
@@ -41,12 +44,13 @@ export function AppProvider({ children }) {
   useEffect(() => {
     ;(async () => {
       try {
-        const [e, j, h, a, st] = await Promise.all([
+        const [e, j, h, a, st, ab] = await Promise.all([
           AsyncStorage.getItem(ENTRIES_KEY),
           AsyncStorage.getItem(JOBS_KEY),
           AsyncStorage.getItem(HOLIDAYS_KEY),
           AsyncStorage.getItem(ACTIVE_KEY),
-          AsyncStorage.getItem(SETTINGS_KEY)
+          AsyncStorage.getItem(SETTINGS_KEY),
+          AsyncStorage.getItem(ABSENCES_KEY)
         ])
         AsyncStorage.removeItem(OLD_HOLIDAYS_KEY)
         if (e) setEntries(migrateEntries(JSON.parse(e)))
@@ -54,6 +58,7 @@ export function AppProvider({ children }) {
         if (h) setHolidaysByYear(JSON.parse(h))
         if (a) setActiveShift(JSON.parse(a))
         if (st) setSettings(prev => ({ ...prev, ...JSON.parse(st) }))
+        if (ab) setAbsences(sanitizeAbsences(JSON.parse(ab)))
       } catch (err) {
         console.error('Error loading data', err)
       } finally {
@@ -79,6 +84,10 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
   }, [settings, loaded])
+
+  useEffect(() => {
+    if (loaded) AsyncStorage.setItem(ABSENCES_KEY, JSON.stringify(absences))
+  }, [absences, loaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -118,6 +127,9 @@ export function AppProvider({ children }) {
     customHolidays: [...s.customHolidays.filter(x => x.date !== h.date), h]
       .sort((a, b) => a.date.localeCompare(b.date))
   }))
+  const setVacationConfig = vacation => setSettings(s => ({ ...s, vacation }))
+  const markAbsence  = (days, type) => setAbsences(prev => markDays(prev, days, type))
+  const clearAbsence = days => setAbsences(prev => clearDays(prev, days))
   const removeCustomHoliday = date => setSettings(s => ({
     ...s, customHolidays: s.customHolidays.filter(x => x.date !== date)
   }))
@@ -142,10 +154,11 @@ export function AppProvider({ children }) {
   }
 
   // Restaurar una copia de seguridad (sustituye turnos, perfiles y ajustes)
-  const restoreBackup = ({ entries: e, jobs: j, settings: st }) => {
+  const restoreBackup = ({ entries: e, jobs: j, settings: st, absences: ab }) => {
     setEntries(e)
     setJobs(j)
-    setSettings(prev => ({ ...prev, region: null, customHolidays: [], monthlyGoal: null, ...st }))
+    setAbsences(ab || {})
+    setSettings(prev => ({ ...prev, region: null, customHolidays: [], monthlyGoal: null, vacation: undefined, ...st }))
   }
 
   // Funciones para trabajos
@@ -165,6 +178,10 @@ export function AppProvider({ children }) {
       setMonthlyGoal,
       addCustomHoliday,
       removeCustomHoliday,
+      absences,
+      markAbsence,
+      clearAbsence,
+      setVacationConfig,
       activeShift,
       clockIn,
       clockOut,
