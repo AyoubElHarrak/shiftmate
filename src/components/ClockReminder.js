@@ -12,6 +12,7 @@ import { AppContext } from '../context/AppContext'
 import { clockReminder } from '../utils/reminders'
 import { shiftLabel, jobForShift } from '../utils/shifts'
 import { font, makeStyles } from '../theme'
+import { t, useT } from '../i18n'
 
 function useMinuteClock() {
   const [now, setNow] = useState(() => new Date())
@@ -22,11 +23,12 @@ function useMinuteClock() {
   return now
 }
 
-const inText = m => (m > 1 ? `empieza en ${m} min` : m >= 0 ? 'empieza ya' : `empezó hace ${-m} min`)
+const inText = m => (m > 1 ? t('Tu turno empieza en {m} min', { m }) : m >= 0 ? t('Tu turno empieza ya') : t('Tu turno empezó hace {m} min', { m: -m }))
 
 export default function ClockReminder({ onDone }) {
   const theme = useTheme()
   const styles = useStyles()
+  useT()
   const navigation = useNavigation()
   const { planned = [], activeShift, settings, jobs, clockIn, clockOut, dismissedReminders = [], dismissReminder } = useContext(AppContext)
   const now = useMinuteClock()
@@ -38,10 +40,10 @@ export default function ClockReminder({ onDone }) {
   const act = () => {
     if (isIn) {
       clockIn(job?.id ?? r.shift.jobId ?? null)
-      onDone?.('Entrada fichada')
+      onDone?.(t('Entrada fichada'))
     } else {
       const res = clockOut(new Date())
-      onDone?.(res.shift ? 'Salida fichada' : 'No se pudo fichar la salida: revísalo en Fichar')
+      onDone?.(res.shift ? t('Salida fichada') : t('No se pudo fichar la salida: revísalo en Fichar'))
     }
     navigation.navigate('Fichar')
   }
@@ -51,16 +53,16 @@ export default function ClockReminder({ onDone }) {
       <MaterialCommunityIcons name={isIn ? 'bell-ring-outline' : 'bell-alert-outline'} size={22} color={theme.colors.onPrimaryContainer} />
       <View style={styles.body}>
         <Text style={styles.title}>
-          {isIn ? `Tu turno ${inText(r.minutes)}` : `Tu turno terminaba hace ${r.minutes} min`}
+          {isIn ? inText(r.minutes) : t('Tu turno terminaba hace {m} min', { m: r.minutes })}
         </Text>
         <Text style={styles.meta}>
           {shiftLabel(r.shift)}{job?.name && jobs.length > 1 ? ` · ${job.name}` : ''}
         </Text>
       </View>
       <Button compact mode="contained" onPress={act} style={styles.btn}>
-        {isIn ? 'Fichar entrada' : 'Fichar salida'}
+        {isIn ? t('Fichar entrada') : t('Fichar salida')}
       </Button>
-      <IconButton icon="close" size={18} iconColor={theme.colors.onPrimaryContainer} accessibilityLabel="Descartar aviso"
+      <IconButton icon="close" size={18} iconColor={theme.colors.onPrimaryContainer} accessibilityLabel={t('Descartar aviso')}
         onPress={() => dismissReminder(r.shift.id)} style={styles.close} />
     </View>
   )

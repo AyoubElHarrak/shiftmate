@@ -12,14 +12,18 @@ import VacationSettings from '../components/VacationSettings'
 import BackupSettings from '../components/BackupSettings'
 import ReminderSettings from '../components/ReminderSettings'
 import { makeStyles } from '../theme'
+import { useT } from '../i18n'
+import LanguageSettings from '../components/LanguageSettings'
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets()
   const styles = useStyles()
+  const t = useT()
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <ScreenHeader title="Configurar" subtitle="Festivos, vacaciones, avisos y copias" />
+        <ScreenHeader title={t('Configurar')} subtitle={t('Idioma, festivos, vacaciones, avisos y copias')} />
+        <LanguageSettings />
         <HolidaySettings />
         <VacationSettings />
         <ReminderSettings />

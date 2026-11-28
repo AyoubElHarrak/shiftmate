@@ -10,6 +10,7 @@ import { fetchHolidays, selectHolidays } from '../utils/holidays'
 import { openShift, closeShift } from '../utils/shifts'
 import { markDays, clearDays, sanitizeAbsences } from '../utils/absences'
 import { sanitizePayslips, setPayslip } from '../utils/payslips'
+import { setLanguage } from '../i18n'
 import { sanitizePlanned, withoutOverlapping, addPlannedShifts, confirmPlanned as confirmPlannedList } from '../utils/planned'
 
 export const AppContext = createContext()
@@ -146,6 +147,7 @@ export function AppProvider({ children }) {
   }))
   const setVacationConfig = vacation => setSettings(s => ({ ...s, vacation }))
   const setRosterConfig = roster => setSettings(s => ({ ...s, roster }))
+  const setLanguagePref = language => setSettings(s => ({ ...s, language }))
   const setReminderConfig = reminder => setSettings(s => ({ ...s, reminder }))
   // Avisos para fichar descartados (solo mientras la app está abierta)
   const [dismissedReminders, setDismissed] = useState([])
@@ -216,6 +218,9 @@ export function AppProvider({ children }) {
   const updateJob = job => setJobs(prev => prev.map(j => j.id === job.id ? job : j))
   const deleteJob = id  => setJobs(prev => prev.filter(j => j.id !== id))
 
+  // El idioma se fija antes de pintar las pantallas
+  setLanguage(settings.language)
+
   return (
     <AppContext.Provider value={{
       loaded,
@@ -234,6 +239,8 @@ export function AppProvider({ children }) {
       setVacationConfig,
       setRosterConfig,
       setReminderConfig,
+      setLanguagePref,
+      language: settings.language,
       dismissedReminders,
       dismissReminder,
       payslips,

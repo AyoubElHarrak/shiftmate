@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react'
 import { Platform } from 'react-native'
 import { Button, Dialog, Portal, useTheme } from 'react-native-paper'
+import { t, getLanguage } from '../i18n'
 import DateTimePicker from '@react-native-community/datetimepicker'
 
 const toDate = (hours, minutes) => {
@@ -60,8 +61,8 @@ export default function TimePickerSheet({ visible, label, hours, minutes, onDism
             })}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={onDismiss}>Cancelar</Button>
-            <Button onPress={() => onConfirm({ hours: value.getHours(), minutes: value.getMinutes() })}>Aceptar</Button>
+            <Button onPress={onDismiss}>{t('Cancelar')}</Button>
+            <Button onPress={() => onConfirm({ hours: value.getHours(), minutes: value.getMinutes() })}>{t('Aceptar')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -93,7 +94,7 @@ export default function TimePickerSheet({ visible, label, hours, minutes, onDism
             testID="time-picker"
             mode="time"
             display="spinner"
-            locale="es-ES"
+            locale={{ en: 'en-GB', ca: 'ca-ES' }[getLanguage()] || 'es-ES'}
             is24Hour
             minuteInterval={1}
             value={value}
@@ -104,8 +105,8 @@ export default function TimePickerSheet({ visible, label, hours, minutes, onDism
           />
         </Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={onDismiss}>Cancelar</Button>
-          <Button onPress={() => onConfirm({ hours: value.getHours(), minutes: value.getMinutes() })}>Aceptar</Button>
+          <Button onPress={onDismiss}>{t('Cancelar')}</Button>
+          <Button onPress={() => onConfirm({ hours: value.getHours(), minutes: value.getMinutes() })}>{t('Aceptar')}</Button>
         </Dialog.Actions>
       </Dialog>
     </Portal>

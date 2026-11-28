@@ -28,7 +28,6 @@ import {
 import { useRoute, useNavigation } from '@react-navigation/native'
 import { Calendar, LocaleConfig } from 'react-native-calendars'
 import { format, parseISO, startOfMonth, addMonths, addDays, differenceInCalendarDays } from 'date-fns'
-import { es } from 'date-fns/locale'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppContext } from '../context/AppContext'
 import {
@@ -52,11 +51,12 @@ import {
 } from '../utils/absences'
 import { rosterConfig, generateRoster, addToPattern, clampWeeks, TYPE_KEYS, TYPE_COLORS, PRESETS, FREE } from '../utils/rosters'
 import ScreenHeader from '../components/ScreenHeader'
+import { useT, getLanguage, dec, capitalize, dayLong, dayShort, monthYear } from '../i18n'
 import ClockReminder from '../components/ClockReminder'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
-// Configuración locale español
+// Nombres de meses y días del calendario en los tres idiomas
 LocaleConfig.locales['es'] = {
   monthNames: ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
   monthNamesShort: ['ene.','feb.','mar.','abr.','may.','jun.','jul.','ago.','sep.','oct.','nov.','dic.'],
@@ -64,10 +64,22 @@ LocaleConfig.locales['es'] = {
   dayNamesShort: ['dom.','lun.','mar.','mié.','jue.','vie.','sáb.'],
   today: 'Hoy'
 }
-LocaleConfig.defaultLocale = 'es'
+LocaleConfig.locales['en'] = {
+  monthNames: ['January','February','March','April','May','June','July','August','September','October','November','December'],
+  monthNamesShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  dayNames: ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+  dayNamesShort: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+  today: 'Today'
+}
+LocaleConfig.locales['ca'] = {
+  monthNames: ['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'],
+  monthNamesShort: ['gen.','febr.','març','abr.','maig','juny','jul.','ag.','set.','oct.','nov.','des.'],
+  dayNames: ['diumenge','dilluns','dimarts','dimecres','dijous','divendres','dissabte'],
+  dayNamesShort: ['dg.','dl.','dt.','dc.','dj.','dv.','ds.'],
+  today: 'Avui'
+}
 
-const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
-const num = n => (n || 0).toFixed(2).replace('.', ',')
+const num = n => dec(n)
 
 const pad = n => String(n).padStart(2, '0')
 const hmLabel = t => (t ? `${pad(t.hours)}:${pad(t.minutes)}` : '--:--')
@@ -80,6 +92,8 @@ export default function CalendarScreen() {
   const insets = useSafeAreaInsets()
   const theme  = useTheme()
   const styles = useStyles()
+  const t      = useT()
+  LocaleConfig.defaultLocale = getLanguage()
   const {
     entries, jobs, holidays = [], holidayList, addEntry, updateEntry, deleteEntry,
     absences = {}, markAbsence, clearAbsence, settings = {}, setVacationConfig,
@@ -193,14 +207,14 @@ export default function CalendarScreen() {
   })
   const saveAbsence = () => {
     markAbsence(absenceDays, absenceForm.type)
-    const label = ABSENCE_TYPES[absenceForm.type].label
-    setSnack(absenceSpan > 1 ? `${label}: ${absenceSpan} días marcados` : `Día marcado: ${label.toLowerCase()}`)
+    const label = t(ABSENCE_TYPES[absenceForm.type].label)
+    setSnack(absenceSpan > 1 ? t('{label}: {n} días marcados', { label, n: absenceSpan }) : t('Día marcado: {label}', { label: label.toLowerCase() }))
     setAbsenceForm(null)
   }
   const removeAbsence = () => {
     clearAbsence([selectedDay])
     setAbsenceForm(null)
-    setSnack('Marca quitada')
+    setSnack(t('Marca quitada'))
   }
 
   const lastJobId = useMemo(() => {
@@ -233,16 +247,16 @@ export default function CalendarScreen() {
 
   const saveForm = () => {
     if (!form.from || !form.to) {
-      setFormError('Selecciona la hora de entrada y la de salida.')
+      setFormError(t('Selecciona la hora de entrada y la de salida.'))
       return
     }
     if (form.from.hours === form.to.hours && form.from.minutes === form.to.minutes) {
-      setFormError('La entrada y la salida no pueden ser a la misma hora.')
+      setFormError(t('La entrada y la salida no pueden ser a la misma hora.'))
       return
     }
     const brk = form.breakMinutes === '' ? 0 : Number(form.breakMinutes)
     if (!Number.isInteger(brk) || brk < 0) {
-      setFormError('El descanso tiene que ser un número entero de minutos.')
+      setFormError(t('El descanso tiene que ser un número entero de minutos.'))
       return
     }
     const isPlanned = form.kind === 'planned'
@@ -255,14 +269,14 @@ export default function CalendarScreen() {
       breakMinutes: brk || undefined
     }
     if (brk && shiftHours({ ...shift, breakMinutes: 0 }) * 60 <= brk) {
-      setFormError('El descanso no puede durar más que el turno.')
+      setFormError(t('El descanso no puede durar más que el turno.'))
       return
     }
     // Un planificado no puede chocar con nada; uno trabajado solo con otros
     // trabajados (los planificados con los que se solapa se sustituyen)
     const clash = findOverlap(shift, entries) || (isPlanned && findOverlap(shift, planned))
     if (clash) {
-      setFormError(`Se solapa con el turno ${shiftLabel(clash)} del ${format(parseISO(clash.start), 'dd/MM')}.`)
+      setFormError(t('Se solapa con el turno {shift} del {date}.', { shift: shiftLabel(clash), date: format(parseISO(clash.start), 'dd/MM') }))
       return
     }
     if (isPlanned) {
@@ -271,21 +285,21 @@ export default function CalendarScreen() {
     } else if (form.id) updateEntry(shift)
     else addEntry(shift)
     setForm(null)
-    setSnack(form.id ? 'Turno actualizado' : isPlanned ? 'Turno planificado' : 'Turno guardado')
+    setSnack(form.id ? t('Turno actualizado') : isPlanned ? t('Turno planificado') : t('Turno guardado'))
   }
 
   const confirmOne = shift => {
     const n = confirmPlanned(shift.id)
-    setSnack(n ? 'Turno confirmado como trabajado' : 'Ya había un fichaje a esa hora: se ha quitado el planificado')
+    setSnack(n ? t('Turno confirmado como trabajado') : t('Ya había un fichaje a esa hora: se ha quitado el planificado'))
   }
   const confirmPending = () => {
     const n = confirmPlanned(pending.map(p => p.id))
-    setSnack(n === 1 ? '1 turno confirmado' : `${n} turnos confirmados`)
+    setSnack(n === 1 ? t('1 turno confirmado') : t('{n} turnos confirmados', { n }))
   }
 
   const copyShift = shift => {
     setCopied(shift)
-    setSnack('Turno copiado: elige otro día y pulsa «Pegar»')
+    setSnack(t('Turno copiado: elige otro día y pulsa «Pegar»'))
   }
 
   const pasteShift = () => {
@@ -294,16 +308,18 @@ export default function CalendarScreen() {
     const asPlan = defaultKind === 'planned'
     const clash = findOverlap(shift, entries) || (asPlan && findOverlap(shift, planned))
     if (clash) {
-      setSnack(`No se puede pegar: se solapa con ${shiftLabel(clash)}`)
+      setSnack(t('No se puede pegar: se solapa con {shift}', { shift: shiftLabel(clash) }))
       return
     }
     if (asPlan) addPlanned([shift])
     else addEntry(shift)
-    setSnack(asPlan ? 'Turno pegado como planificado' : 'Turno pegado')
+    setSnack(asPlan ? t('Turno pegado como planificado') : t('Turno pegado'))
   }
 
   // Cuadrante rotativo: se empieza en el día seleccionado
-  const ROSTER_NAMES = { M: 'Mañana', T: 'Tarde', N: 'Noche', L: 'Libre' }
+  const ROSTER_NAMES = { M: t('Mañana'), T: t('Tarde'), N: t('Noche'), L: t('Libre') }
+  // Letra de cada turno tipo en el idioma actual (M T N L en español)
+  const letters = keys => keys.split('').map(k => ROSTER_NAMES[k]?.charAt(0).toUpperCase() || k).join('')
   const openRoster = () => {
     const c = rosterConfig(settings)
     setRoster({ ...c, jobId: jobs.some(j => j.id === c.jobId) ? c.jobId : lastJobId })
@@ -318,14 +334,14 @@ export default function CalendarScreen() {
     const r = addPlanned(rosterShifts)
     setRoster(null)
     setSnack(r.skipped
-      ? `${r.added} turnos planificados (${r.skipped} no, porque chocaban con otros)`
-      : `${r.added} turnos planificados`)
+      ? t('{n} turnos planificados ({skipped} no, porque chocaban con otros)', { n: r.added, skipped: r.skipped })
+      : t('{n} turnos planificados', { n: r.added }))
   }
   const clearPlannedFrom = () => {
     const ids = planned.filter(p => format(parseISO(p.start), 'yyyy-MM-dd') >= selectedDay).map(p => p.id)
     deletePlanned(ids)
     setRoster(null)
-    setSnack(ids.length === 1 ? '1 turno planificado borrado' : `${ids.length} turnos planificados borrados`)
+    setSnack(ids.length === 1 ? t('1 turno planificado borrado') : t('{n} turnos planificados borrados', { n: ids.length }))
   }
   const plannedFromHere = planned.filter(p => format(parseISO(p.start), 'yyyy-MM-dd') >= selectedDay).length
 
@@ -333,7 +349,7 @@ export default function CalendarScreen() {
     if (toDelete.planned) deletePlanned(toDelete.shift.id)
     else deleteEntry(toDelete.shift.id)
     setToDelete(null)
-    setSnack('Turno eliminado')
+    setSnack(t('Turno eliminado'))
   }
 
   const totalDay = [...dayShifts, ...dayPlanned].reduce((sum, s) => sum + shiftHours(s), 0)
@@ -342,32 +358,33 @@ export default function CalendarScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.container}>
         <ScreenHeader
-          title="Calendario"
-          subtitle={capitalize(format(new Date(), "EEEE d 'de' MMMM", { locale: es }))}
+          title={t('Calendario')}
+          subtitle={capitalize(dayLong(new Date()))}
         />
 
         <ClockReminder onDone={setSnack} />
         <View style={styles.hero} testID="month-hero">
-          <Text style={styles.heroLabel}>{capitalize(format(visibleMonth, 'MMMM yyyy', { locale: es }))}</Text>
+          <Text style={styles.heroLabel}>{monthYear(visibleMonth)}</Text>
           <View style={styles.heroRow}>
             <View style={[styles.heroStat, styles.heroStatHours]}>
               <Text style={styles.heroValue}>{num(monthTotals.hours)}<Text style={styles.heroUnit}> h</Text></Text>
-              <Text style={styles.heroCaption}>Horas</Text>
+              <Text style={styles.heroCaption}>{t('Horas')}</Text>
             </View>
             <View style={styles.heroStat}>
               <Text style={styles.heroValue}>{monthTotals.shifts}</Text>
-              <Text style={styles.heroCaption}>Turnos</Text>
+              <Text style={styles.heroCaption}>{t('Turnos')}</Text>
             </View>
             <View style={[styles.heroStat, styles.heroStatWide]}>
               <Text style={styles.heroValue}>{num(monthTotals.net)}<Text style={styles.heroUnit}> €</Text></Text>
-              <Text style={styles.heroCaption}>Neto estimado</Text>
+              <Text style={styles.heroCaption}>{t('Neto estimado')}</Text>
             </View>
           </View>
           {monthTotals.planned > 0 && (
             <View style={styles.heroForecast} testID="month-forecast">
               <MaterialCommunityIcons name="calendar-clock" size={16} color={theme.dark ? theme.colors.onPrimaryContainer : '#E0E7FF'} />
               <Text style={styles.heroForecastText}>
-                Previsión: {num(monthTotals.forecastNet)} € · {num(monthTotals.forecastHours)} h con {monthTotals.planned} {monthTotals.planned === 1 ? 'turno planificado' : 'turnos planificados'}
+                {t(monthTotals.planned === 1 ? 'Previsión: {net} € · {hours} h con 1 turno planificado' : 'Previsión: {net} € · {hours} h con {n} turnos planificados',
+                  { net: num(monthTotals.forecastNet), hours: num(monthTotals.forecastHours), n: monthTotals.planned })}
               </Text>
             </View>
           )}
@@ -378,17 +395,17 @@ export default function CalendarScreen() {
             <MaterialCommunityIcons name="calendar-check-outline" size={22} color={theme.colors.primary} />
             <View style={styles.balanceBody}>
               <Text style={styles.balanceTitle}>
-                {pending.length === 1 ? 'Un turno planificado ya ha pasado' : `${pending.length} turnos planificados ya han pasado`}
+                {pending.length === 1 ? t('Un turno planificado ya ha pasado') : t('{n} turnos planificados ya han pasado', { n: pending.length })}
               </Text>
-              <Text style={styles.balanceMeta}>Confírmalos si los trabajaste para que cuenten en la nómina.</Text>
+              <Text style={styles.balanceMeta}>{t('Confírmalos si los trabajaste para que cuenten en la nómina.')}</Text>
             </View>
-            <Button compact mode="contained-tonal" onPress={confirmPending}>Confirmar</Button>
+            <Button compact mode="contained-tonal" onPress={confirmPending}>{t('Confirmar')}</Button>
           </View>
         )}
 
         <View style={styles.calendarCard}>
           <Calendar
-            key={theme.dark ? 'dark' : 'light'}
+            key={`${theme.dark ? 'dark' : 'light'}-${getLanguage()}`}
             testID="calendar"
             firstDay={1}
             current={selectedDay}
@@ -402,33 +419,34 @@ export default function CalendarScreen() {
             {ABSENCE_KEYS.map(k => (
               <View key={k} style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: ABSENCE_TYPES[k].color }]} />
-                <Text style={styles.legendText}>{ABSENCE_TYPES[k].label}</Text>
+                <Text style={styles.legendText}>{t(ABSENCE_TYPES[k].label)}</Text>
               </View>
             ))}
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, styles.legendPlanned]} />
-              <Text style={styles.legendText}>Planificado</Text>
+              <Text style={styles.legendText}>{t('Planificado')}</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: theme.colors.holiday }]} />
-              <Text style={styles.legendText}>Festivo</Text>
+              <Text style={styles.legendText}>{t('Festivo')}</Text>
             </View>
           </View>
         </View>
 
         <TouchableRipple testID="vacation-balance" style={styles.balance} borderless
-          accessibilityLabel="Ajustar días de vacaciones"
+          accessibilityLabel={t('Ajustar días de vacaciones')}
           onPress={() => setVacationForm({ allowance: String(balance.allowance), mode: balance.mode })}>
           <View style={styles.balanceRow}>
             <MaterialCommunityIcons name="beach" size={22} color={ABSENCE_TYPES.vacation.color} />
             <View style={styles.balanceBody}>
               <Text style={styles.balanceTitle}>
                 {balance.remaining >= 0
-                  ? `Te quedan ${balance.remaining} días de vacaciones`
-                  : `Te has pasado ${-balance.remaining} días de vacaciones`}
+                  ? t('Te quedan {n} días de vacaciones', { n: balance.remaining })
+                  : t('Te has pasado {n} días de vacaciones', { n: -balance.remaining })}
               </Text>
               <Text style={styles.balanceMeta}>
-                {balance.year}: {balance.used} de {balance.allowance} días {balance.mode === 'natural' ? 'naturales' : 'laborables'} usados
+                {t(balance.mode === 'natural' ? '{year}: {used} de {total} días naturales usados' : '{year}: {used} de {total} días laborables usados',
+                  { year: balance.year, used: balance.used, total: balance.allowance })}
               </Text>
             </View>
             <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.colors.muted} />
@@ -437,7 +455,7 @@ export default function CalendarScreen() {
 
         <View style={styles.dayHeader}>
           <Text style={styles.dayTitle}>
-            {capitalize(format(parseISO(selectedDay), "EEEE d 'de' MMMM", { locale: es }))}
+            {capitalize(dayLong(parseISO(selectedDay)))}
           </Text>
           {(dayShifts.length > 0 || dayPlanned.length > 0) && (
             <View style={styles.pill}><Text style={styles.pillText}>{num(totalDay)} h</Text></View>
@@ -447,39 +465,39 @@ export default function CalendarScreen() {
         {holiday && (
           <View style={styles.holiday}>
             <MaterialCommunityIcons name="party-popper" size={16} color={theme.colors.holiday} />
-            <Text style={styles.holidayText} testID="holiday-label">Festivo {holiday.kind}: {holiday.name}</Text>
+            <Text style={styles.holidayText} testID="holiday-label">{t('Festivo {kind}: {name}', { kind: t(holiday.kind), name: holiday.name })}</Text>
           </View>
         )}
 
         {absence && (
           <View style={styles.holiday} testID="absence-label">
             <MaterialCommunityIcons name={absence.icon} size={16} color={absence.color} />
-            <Text style={[styles.holidayText, { color: absence.color }]}>{absence.label}</Text>
+            <Text style={[styles.holidayText, { color: absence.color }]}>{t(absence.label)}</Text>
           </View>
         )}
 
         {dayShifts.length === 0 && dayPlanned.length === 0 && (
-          <Text style={styles.empty}>No hay turnos este día.</Text>
+          <Text style={styles.empty}>{t('No hay turnos este día.')}</Text>
         )}
 
         {dayShifts.map(shift => {
           const job = jobForShift(shift, jobs)
           return (
             <TouchableRipple key={shift.id} testID="shift-item" style={styles.shift} borderless
-              onPress={() => openEdit(shift)} accessibilityLabel={`Turno ${shiftLabel(shift)}`}>
+              onPress={() => openEdit(shift)} accessibilityLabel={t('Turno {shift}', { shift: shiftLabel(shift) })}>
               <View style={styles.shiftRow}>
                 <View style={[styles.shiftBar, { backgroundColor: jobColor(jobs, job?.id) }]} />
                 <View style={styles.shiftBody}>
                   <Text style={styles.shiftTime}>{shiftLabel(shift)}</Text>
                   <Text style={styles.shiftMeta}>
-                    {job?.name || 'Sin perfil'} · {num(shiftHours(shift))} h
-                    {shift.breakMinutes ? ` · descanso ${shift.breakMinutes} min` : ''}
+                    {job?.name || t('Sin perfil')} · {num(shiftHours(shift))} h
+                    {shift.breakMinutes ? t(' · descanso {n} min', { n: shift.breakMinutes }) : ''}
                   </Text>
                   {!!shift.note && <Text style={styles.shiftNote} numberOfLines={2}>{shift.note}</Text>}
                 </View>
-                <IconButton icon="content-copy" size={20} iconColor={theme.colors.muted} accessibilityLabel="Copiar turno" onPress={() => copyShift(shift)} />
-                <IconButton icon="pencil-outline" size={20} iconColor={theme.colors.muted} accessibilityLabel="Editar turno" onPress={() => openEdit(shift)} />
-                <IconButton icon="trash-can-outline" size={20} iconColor={theme.colors.error} accessibilityLabel="Eliminar turno" onPress={() => setToDelete({ shift })} />
+                <IconButton icon="content-copy" size={20} iconColor={theme.colors.muted} accessibilityLabel={t('Copiar turno')} onPress={() => copyShift(shift)} />
+                <IconButton icon="pencil-outline" size={20} iconColor={theme.colors.muted} accessibilityLabel={t('Editar turno')} onPress={() => openEdit(shift)} />
+                <IconButton icon="trash-can-outline" size={20} iconColor={theme.colors.error} accessibilityLabel={t('Eliminar turno')} onPress={() => setToDelete({ shift })} />
               </View>
             </TouchableRipple>
           )
@@ -489,19 +507,19 @@ export default function CalendarScreen() {
           const job = jobForShift(shift, jobs)
           return (
             <TouchableRipple key={shift.id} testID="planned-item" style={[styles.shift, styles.plannedShift]} borderless
-              onPress={() => openEdit(shift, true)} accessibilityLabel={`Turno planificado ${shiftLabel(shift)}`}>
+              onPress={() => openEdit(shift, true)} accessibilityLabel={t('Turno planificado {shift}', { shift: shiftLabel(shift) })}>
               <View style={styles.shiftRow}>
                 <View style={[styles.shiftBar, styles.plannedBar, { borderColor: jobColor(jobs, job?.id) }]} />
                 <View style={styles.shiftBody}>
                   <Text style={styles.shiftTime}>{shiftLabel(shift)}</Text>
                   <Text style={styles.shiftMeta}>
-                    Planificado · {job?.name || 'Sin perfil'} · {num(shiftHours(shift))} h
+                    {t('Planificado')} · {job?.name || t('Sin perfil')} · {num(shiftHours(shift))} h
                   </Text>
                   {!!shift.note && <Text style={styles.shiftNote} numberOfLines={2}>{shift.note}</Text>}
                 </View>
-                <IconButton icon="check-circle-outline" size={20} iconColor={theme.colors.success} accessibilityLabel="Confirmar turno trabajado" onPress={() => confirmOne(shift)} />
-                <IconButton icon="pencil-outline" size={20} iconColor={theme.colors.muted} accessibilityLabel="Editar turno planificado" onPress={() => openEdit(shift, true)} />
-                <IconButton icon="trash-can-outline" size={20} iconColor={theme.colors.error} accessibilityLabel="Eliminar turno planificado" onPress={() => setToDelete({ shift, planned: true })} />
+                <IconButton icon="check-circle-outline" size={20} iconColor={theme.colors.success} accessibilityLabel={t('Confirmar turno trabajado')} onPress={() => confirmOne(shift)} />
+                <IconButton icon="pencil-outline" size={20} iconColor={theme.colors.muted} accessibilityLabel={t('Editar turno planificado')} onPress={() => openEdit(shift, true)} />
+                <IconButton icon="trash-can-outline" size={20} iconColor={theme.colors.error} accessibilityLabel={t('Eliminar turno planificado')} onPress={() => setToDelete({ shift, planned: true })} />
               </View>
             </TouchableRipple>
           )
@@ -509,28 +527,28 @@ export default function CalendarScreen() {
 
         <Button mode="contained" icon="plus" onPress={openNew} style={styles.addBtn}
           contentStyle={styles.addBtnContent} labelStyle={styles.addBtnLabel}>
-          Añadir turno
+          {t('Añadir turno')}
         </Button>
         <Button mode="outlined" icon="calendar-remove-outline" onPress={openAbsence} style={styles.absenceBtn}>
-          {absence ? 'Cambiar o quitar ausencia' : 'Marcar vacaciones, baja o día libre'}
+          {absence ? t('Cambiar o quitar ausencia') : t('Marcar vacaciones, baja o día libre')}
         </Button>
 
         <Button mode="outlined" icon="calendar-sync" onPress={openRoster} style={styles.absenceBtn}>
-          Cuadrante rotativo desde este día
+          {t('Cuadrante rotativo desde este día')}
         </Button>
 
         {copied && (
           <View style={styles.pasteRow}>
             <Button mode="outlined" icon="content-paste" onPress={pasteShift} style={styles.pasteBtn}>
-              Pegar {shiftLabel(copied)}
+              {t('Pegar {shift}', { shift: shiftLabel(copied) })}
             </Button>
-            <IconButton icon="close" accessibilityLabel="Olvidar turno copiado" onPress={() => setCopied(null)} />
+            <IconButton icon="close" accessibilityLabel={t('Olvidar turno copiado')} onPress={() => setCopied(null)} />
           </View>
         )}
 
         {jobs.length === 0 && (
           <Button mode="text" onPress={() => navigation.navigate('Perfil')}>
-            Aún no tienes perfiles de trabajo: crea uno en Perfil
+            {t('Aún no tienes perfiles de trabajo: crea uno en Perfil')}
           </Button>
         )}
       </ScrollView>
@@ -539,7 +557,7 @@ export default function CalendarScreen() {
         {/* Formulario de turno */}
         <Dialog visible={!!form && !picker} onDismiss={() => setForm(null)}>
           <Dialog.Title>
-            {form?.id ? (form.kind === 'planned' ? 'Editar turno planificado' : 'Editar turno') : 'Nuevo turno'}
+            {form?.id ? (form.kind === 'planned' ? t('Editar turno planificado') : t('Editar turno')) : t('Nuevo turno')}
           </Dialog.Title>
           <Dialog.Content>
             {!form?.id && (
@@ -547,22 +565,22 @@ export default function CalendarScreen() {
                 value={form?.kind || 'worked'}
                 onValueChange={kind => setForm(f => ({ ...f, kind }))}
                 buttons={[
-                  { value: 'worked', label: 'Trabajado', icon: 'check' },
-                  { value: 'planned', label: 'Planificado', icon: 'calendar-clock' }
+                  { value: 'worked', label: t('Trabajado'), icon: 'check' },
+                  { value: 'planned', label: t('Planificado'), icon: 'calendar-clock' }
                 ]}
                 style={styles.segmented}
               />
             )}
             {!form?.id && frequent.length > 0 && (
               <>
-                <Text style={styles.fieldLabel}>Frecuentes</Text>
+                <Text style={styles.fieldLabel}>{t('Frecuentes')}</Text>
                 <View style={styles.chips}>
                   {frequent.map((f, i) => {
                     const name = jobs.find(j => j.id === f.jobId)?.name
                     const label = `${hmLabel(f.from)}–${hmLabel(f.to)}${name && jobs.length > 1 ? ` · ${name}` : ''}`
                     return (
                       <Chip key={i} icon="history" compact style={styles.chip}
-                        accessibilityLabel={`Frecuente: ${label}`}
+                        accessibilityLabel={t('Frecuente: {label}', { label })}
                         onPress={() => {
                           setFormError('')
                           setForm(fm => ({ ...fm, from: f.from, to: f.to,
@@ -577,7 +595,7 @@ export default function CalendarScreen() {
             )}
             {jobs.length > 0 && (
               <>
-                <Text style={styles.fieldLabel}>Perfil de trabajo</Text>
+                <Text style={styles.fieldLabel}>{t('Perfil de trabajo')}</Text>
                 <View style={styles.chips}>
                   {jobs.map(job => (
                     <Chip
@@ -586,29 +604,29 @@ export default function CalendarScreen() {
                       selected={form?.jobId === job.id}
                       showSelectedOverlay
                       onPress={() => setForm(f => ({ ...f, jobId: job.id }))}
-                      accessibilityLabel={`Perfil: ${job.name || `Perfil ${job.id}`}`}
+                      accessibilityLabel={`${t('Perfil')}: ${job.name || job.id}`}
                       style={styles.chip}
                     >
-                      {job.name || `Perfil ${job.id}`}
+                      {job.name || `${t('Perfil')} ${job.id}`}
                     </Chip>
                   ))}
                 </View>
               </>
             )}
             <Button mode="outlined" onPress={() => setPicker('from')} style={styles.timeBtn}>
-              Entrada: {hmLabel(form?.from)}
+              {t('Entrada: {time}', { time: hmLabel(form?.from) })}
             </Button>
             <Button mode="outlined" onPress={() => setPicker('to')} style={styles.timeBtn}>
-              Salida: {hmLabel(form?.to)}
+              {t('Salida: {time}', { time: hmLabel(form?.to) })}
             </Button>
             {form?.from && form?.to &&
               (form.to.hours * 60 + form.to.minutes) < (form.from.hours * 60 + form.from.minutes) && (
-              <HelperText type="info" visible>La salida es al día siguiente.</HelperText>
+              <HelperText type="info" visible>{t('La salida es al día siguiente.')}</HelperText>
             )}
             <TextInput
               mode="outlined"
-              label="Descanso no retribuido (min)"
-              accessibilityLabel="Descanso en minutos"
+              label={t('Descanso no retribuido (min)')}
+              accessibilityLabel={t('Descanso en minutos')}
               keyboardType="number-pad"
               value={form?.breakMinutes || ''}
               onChangeText={t => setForm(f => ({ ...f, breakMinutes: t.replace(/[^0-9]/g, '').slice(0, 4) }))}
@@ -616,8 +634,8 @@ export default function CalendarScreen() {
             />
             <TextInput
               mode="outlined"
-              label="Nota (opcional)"
-              accessibilityLabel="Nota del turno"
+              label={t('Nota (opcional)')}
+              accessibilityLabel={t('Nota del turno')}
               value={form?.note || ''}
               onChangeText={note => setForm(f => ({ ...f, note }))}
               maxLength={200}
@@ -626,110 +644,110 @@ export default function CalendarScreen() {
             {!!formError && <HelperText type="error" visible>{formError}</HelperText>}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setForm(null)}>Cancelar</Button>
-            <Button onPress={saveForm}>Guardar</Button>
+            <Button onPress={() => setForm(null)}>{t('Cancelar')}</Button>
+            <Button onPress={saveForm}>{t('Guardar')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         {/* Vacaciones, baja o día libre */}
         <Dialog visible={!!absenceForm} onDismiss={() => setAbsenceForm(null)}>
-          <Dialog.Title>Marcar ausencia</Dialog.Title>
+          <Dialog.Title>{t('Marcar ausencia')}</Dialog.Title>
           <Dialog.Content>
             <View style={styles.chips}>
               {ABSENCE_KEYS.map(k => (
                 <Chip key={k} style={styles.chip} showSelectedOverlay
                   selected={absenceForm?.type === k}
                   icon={({ size }) => <MaterialCommunityIcons name={ABSENCE_TYPES[k].icon} size={size} color={ABSENCE_TYPES[k].color} />}
-                  accessibilityLabel={ABSENCE_TYPES[k].label}
+                  accessibilityLabel={t(ABSENCE_TYPES[k].label)}
                   onPress={() => setAbsenceForm(f => ({ ...f, type: k }))}>
-                  {ABSENCE_TYPES[k].label}
+                  {t(ABSENCE_TYPES[k].label)}
                 </Chip>
               ))}
             </View>
             <Text style={styles.fieldLabel}>
-              Desde el {absenceForm && format(parseISO(selectedDay), "EEEE d 'de' MMMM", { locale: es })}
+              {absenceForm && t('Desde el {day}', { day: dayLong(parseISO(selectedDay)) })}
             </Text>
             <View style={styles.stepper}>
-              <IconButton icon="minus" mode="outlined" accessibilityLabel="Un día menos" onPress={() => moveAbsenceEnd(-1)} />
+              <IconButton icon="minus" mode="outlined" accessibilityLabel={t('Un día menos')} onPress={() => moveAbsenceEnd(-1)} />
               <Text style={styles.stepperText} testID="absence-end">
-                hasta el {absenceForm && format(parseISO(absenceForm.to), 'EEE d MMM', { locale: es })}
+                {absenceForm && t('hasta el {day}', { day: dayShort(parseISO(absenceForm.to)) })}
               </Text>
-              <IconButton icon="plus" mode="outlined" accessibilityLabel="Un día más" onPress={() => moveAbsenceEnd(1)} />
+              <IconButton icon="plus" mode="outlined" accessibilityLabel={t('Un día más')} onPress={() => moveAbsenceEnd(1)} />
             </View>
             <HelperText type="info" visible>
-              {absenceSpan === 1 ? '1 día' : `${absenceSpan} días`}
+              {absenceSpan === 1 ? t('1 día') : t('{n} días', { n: absenceSpan })}
               {absenceForm?.type === 'vacation' && vacationConfig(settings).mode === 'working'
-                ? ` · ${vacationCount} laborables descontados del saldo` : ''}
+                ? t(' · {n} laborables descontados del saldo', { n: vacationCount }) : ''}
             </HelperText>
           </Dialog.Content>
           <Dialog.Actions>
-            {!!absences[selectedDay] && <Button textColor={theme.colors.error} onPress={removeAbsence}>Quitar</Button>}
-            <Button onPress={() => setAbsenceForm(null)}>Cancelar</Button>
-            <Button onPress={saveAbsence}>Guardar</Button>
+            {!!absences[selectedDay] && <Button textColor={theme.colors.error} onPress={removeAbsence}>{t('Quitar')}</Button>}
+            <Button onPress={() => setAbsenceForm(null)}>{t('Cancelar')}</Button>
+            <Button onPress={saveAbsence}>{t('Guardar')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         {/* Cuadrante rotativo */}
         <Dialog visible={!!roster && !rosterPicker} onDismiss={() => setRoster(null)} style={styles.rosterDialog}>
-          <Dialog.Title>Cuadrante rotativo</Dialog.Title>
+          <Dialog.Title>{t('Cuadrante rotativo')}</Dialog.Title>
           <Dialog.ScrollArea style={styles.rosterScroll}>
             <ScrollView contentContainerStyle={styles.rosterContent}>
-              <Text style={styles.fieldLabel}>Rotaciones habituales</Text>
+              <Text style={styles.fieldLabel}>{t('Rotaciones habituales')}</Text>
               <View style={styles.chips}>
                 {PRESETS.map(p => (
-                  <Chip key={p.id} compact style={styles.chip} accessibilityLabel={`Rotación ${p.pattern}`}
+                  <Chip key={p.id} compact style={styles.chip} accessibilityLabel={`${t('Rotación')} ${letters(p.pattern)}`}
                     selected={roster?.pattern.join('') === p.pattern} showSelectedOverlay
                     onPress={() => setRoster(r => ({ ...r, pattern: p.pattern.split('') }))}>
-                    {p.pattern}
+                    {letters(p.pattern)}
                   </Chip>
                 ))}
               </View>
 
-              <Text style={styles.fieldLabel}>Tu rotación (toca los turnos en orden)</Text>
+              <Text style={styles.fieldLabel}>{t('Tu rotación (toca los turnos en orden)')}</Text>
               <View style={styles.sequence} testID="roster-sequence">
                 {(roster?.pattern || []).map((k, i) => (
                   <View key={i} style={[styles.seqCell, { backgroundColor: TYPE_COLORS[k] }]}>
-                    <Text style={styles.seqText}>{k}</Text>
+                    <Text style={styles.seqText}>{letters(k)}</Text>
                   </View>
                 ))}
-                {!roster?.pattern.length && <Text style={styles.empty}>Vacía</Text>}
+                {!roster?.pattern.length && <Text style={styles.empty}>{t('Vacía')}</Text>}
               </View>
               <View style={styles.seqActions}>
                 <Button compact icon="backspace-outline" disabled={!roster?.pattern.length}
-                  onPress={() => setRoster(r => ({ ...r, pattern: r.pattern.slice(0, -1) }))}>Borrar último</Button>
+                  onPress={() => setRoster(r => ({ ...r, pattern: r.pattern.slice(0, -1) }))}>{t('Borrar último')}</Button>
                 <Button compact icon="close" disabled={!roster?.pattern.length}
-                  onPress={() => setRoster(r => ({ ...r, pattern: [] }))}>Vaciar</Button>
+                  onPress={() => setRoster(r => ({ ...r, pattern: [] }))}>{t('Vaciar')}</Button>
               </View>
 
               {[...TYPE_KEYS, FREE].map(k => (
                 <View key={k} style={styles.typeRow}>
-                  <View style={[styles.seqCell, { backgroundColor: TYPE_COLORS[k] }]}><Text style={styles.seqText}>{k}</Text></View>
+                  <View style={[styles.seqCell, { backgroundColor: TYPE_COLORS[k] }]}><Text style={styles.seqText}>{letters(k)}</Text></View>
                   <Text style={styles.typeName}>{ROSTER_NAMES[k]}</Text>
                   {k !== FREE ? (
                     <>
-                      <Button compact mode="text" accessibilityLabel={`Entrada de ${ROSTER_NAMES[k]}`}
+                      <Button compact mode="text" accessibilityLabel={t('Entrada de {name}', { name: ROSTER_NAMES[k] })}
                         onPress={() => setRosterPicker({ key: k, field: 'from' })}>{hmLabel(roster?.types[k].from)}</Button>
                       <Text style={styles.typeDash}>–</Text>
-                      <Button compact mode="text" accessibilityLabel={`Salida de ${ROSTER_NAMES[k]}`}
+                      <Button compact mode="text" accessibilityLabel={t('Salida de {name}', { name: ROSTER_NAMES[k] })}
                         onPress={() => setRosterPicker({ key: k, field: 'to' })}>{hmLabel(roster?.types[k].to)}</Button>
                     </>
                   ) : null}
                   <View style={styles.flex1} />
                   <IconButton icon="plus-circle" size={22} iconColor={theme.colors.primary}
-                    accessibilityLabel={`Añadir ${ROSTER_NAMES[k]}`}
+                    accessibilityLabel={t('Añadir {name}', { name: ROSTER_NAMES[k] })}
                     onPress={() => setRoster(r => ({ ...r, pattern: addToPattern(r.pattern, k) }))} />
                 </View>
               ))}
 
               {jobs.length > 1 && (
                 <>
-                  <Text style={[styles.fieldLabel, styles.mt]}>Perfil de trabajo</Text>
+                  <Text style={[styles.fieldLabel, styles.mt]}>{t('Perfil de trabajo')}</Text>
                   <View style={styles.chips}>
                     {jobs.map(job => (
                       <Chip key={job.id} compact style={styles.chip} showSelectedOverlay selected={roster?.jobId === job.id}
                         icon={({ size }) => <MaterialCommunityIcons name="circle" size={size - 6} color={jobColor(jobs, job.id)} />}
                         onPress={() => setRoster(r => ({ ...r, jobId: job.id }))}>
-                        {job.name || `Perfil ${job.id}`}
+                        {job.name || `${t('Perfil')} ${job.id}`}
                       </Chip>
                     ))}
                   </View>
@@ -737,37 +755,36 @@ export default function CalendarScreen() {
               )}
 
               <Text style={[styles.fieldLabel, styles.mt]}>
-                Desde el {format(parseISO(selectedDay), "EEEE d 'de' MMMM", { locale: es })}
+                {t('Desde el {day}', { day: dayLong(parseISO(selectedDay)) })}
               </Text>
               <View style={styles.stepper}>
-                <IconButton icon="minus" mode="outlined" accessibilityLabel="Una semana menos"
+                <IconButton icon="minus" mode="outlined" accessibilityLabel={t('Una semana menos')}
                   onPress={() => setRoster(r => ({ ...r, weeks: clampWeeks(r.weeks - 1) }))} />
                 <Text style={styles.stepperText} testID="roster-weeks">
-                  durante {roster?.weeks} {roster?.weeks === 1 ? 'semana' : 'semanas'}
+                  {roster?.weeks === 1 ? t('durante 1 semana') : t('durante {n} semanas', { n: roster?.weeks })}
                 </Text>
-                <IconButton icon="plus" mode="outlined" accessibilityLabel="Una semana más"
+                <IconButton icon="plus" mode="outlined" accessibilityLabel={t('Una semana más')}
                   onPress={() => setRoster(r => ({ ...r, weeks: clampWeeks(r.weeks + 1) }))} />
               </View>
               <HelperText type="info" visible>
-                Se crearán {rosterShifts.length} turnos planificados. Los días de vacaciones o baja y los que ya
-                tienen turno se respetan.
+                {t('Se crearán {n} turnos planificados. Los días de vacaciones o baja y los que ya tienen turno se respetan.', { n: rosterShifts.length })}
               </HelperText>
               {plannedFromHere > 0 && (
                 <Button compact mode="text" textColor={theme.colors.error} icon="calendar-remove" onPress={clearPlannedFrom}>
-                  Borrar {plannedFromHere} planificados desde este día
+                  {t('Borrar {n} planificados desde este día', { n: plannedFromHere })}
                 </Button>
               )}
             </ScrollView>
           </Dialog.ScrollArea>
           <Dialog.Actions>
-            <Button onPress={() => setRoster(null)}>Cancelar</Button>
-            <Button disabled={!rosterShifts.length} onPress={applyRoster}>Aplicar</Button>
+            <Button onPress={() => setRoster(null)}>{t('Cancelar')}</Button>
+            <Button disabled={!rosterShifts.length} onPress={applyRoster}>{t('Aplicar')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         {/* Días de vacaciones al año */}
         <Dialog visible={!!vacationForm} onDismiss={() => setVacationForm(null)}>
-          <Dialog.Title>Vacaciones al año</Dialog.Title>
+          <Dialog.Title>{t('Vacaciones al año')}</Dialog.Title>
           <Dialog.Content>
             <SegmentedButtons
               value={vacationForm?.mode || 'working'}
@@ -775,48 +792,48 @@ export default function CalendarScreen() {
                 ...f, mode,
                 allowance: f.allowance === '22' && mode === 'natural' ? '30' : f.allowance === '30' && mode === 'working' ? '22' : f.allowance
               }))}
-              buttons={[{ value: 'working', label: 'Laborables' }, { value: 'natural', label: 'Naturales' }]}
+              buttons={[{ value: 'working', label: t('Laborables') }, { value: 'natural', label: t('Naturales') }]}
               style={styles.segmented}
             />
             <TextInput
               mode="outlined"
-              label="Días de vacaciones al año"
-              accessibilityLabel="Días de vacaciones al año"
+              label={t('Días de vacaciones al año')}
+              accessibilityLabel={t('Días de vacaciones al año')}
               keyboardType="number-pad"
               value={vacationForm?.allowance || ''}
               onChangeText={t => setVacationForm(f => ({ ...f, allowance: t.replace(/[^0-9]/g, '').slice(0, 3) }))}
             />
             <HelperText type="info" visible>
               {vacationForm?.mode === 'natural'
-                ? 'Cuentan todos los días marcados (lo habitual son 30 al año).'
-                : 'No cuentan sábados, domingos ni festivos (lo habitual son 22 al año).'}
+                ? t('Cuentan todos los días marcados (lo habitual son 30 al año).')
+                : t('No cuentan sábados, domingos ni festivos (lo habitual son 22 al año).')}
             </HelperText>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setVacationForm(null)}>Cancelar</Button>
+            <Button onPress={() => setVacationForm(null)}>{t('Cancelar')}</Button>
             <Button onPress={() => {
               setVacationConfig({ allowance: Number(vacationForm.allowance) || 0, mode: vacationForm.mode })
               setVacationForm(null)
-            }}>Guardar</Button>
+            }}>{t('Guardar')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         {/* Confirmación de borrado */}
         <Dialog visible={!!toDelete} onDismiss={() => setToDelete(null)}>
-          <Dialog.Title>Eliminar turno</Dialog.Title>
+          <Dialog.Title>{t('Eliminar turno')}</Dialog.Title>
           <Dialog.Content>
-            <Text>¿Eliminar el turno {toDelete?.planned ? 'planificado ' : ''}{toDelete && shiftLabel(toDelete.shift)}?</Text>
+            <Text>{toDelete && t(toDelete.planned ? '¿Eliminar el turno planificado {shift}?' : '¿Eliminar el turno {shift}?', { shift: shiftLabel(toDelete.shift) })}</Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setToDelete(null)}>Cancelar</Button>
-            <Button textColor={theme.colors.error} onPress={confirmDelete}>Eliminar</Button>
+            <Button onPress={() => setToDelete(null)}>{t('Cancelar')}</Button>
+            <Button textColor={theme.colors.error} onPress={confirmDelete}>{t('Eliminar')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
       <TimePickerSheet
         visible={!!picker}
-        label={picker === 'from' ? 'Hora de entrada' : 'Hora de salida'}
+        label={picker === 'from' ? t('Hora de entrada') : t('Hora de salida')}
         hours={form?.[picker]?.hours ?? (picker === 'to' && form?.from ? (form.from.hours + 8) % 24 : new Date().getHours())}
         minutes={form?.[picker]?.minutes ?? (picker === 'to' && form?.from ? form.from.minutes : 0)}
         onDismiss={() => setPicker(null)}
@@ -829,7 +846,7 @@ export default function CalendarScreen() {
 
       <TimePickerSheet
         visible={!!rosterPicker}
-        label={rosterPicker ? `${ROSTER_NAMES[rosterPicker.key]}: ${rosterPicker.field === 'from' ? 'entrada' : 'salida'}` : ''}
+        label={rosterPicker ? `${ROSTER_NAMES[rosterPicker.key]}: ${rosterPicker.field === 'from' ? t('entrada') : t('salida')}` : ''}
         hours={roster && rosterPicker ? roster.types[rosterPicker.key][rosterPicker.field].hours : 0}
         minutes={roster && rosterPicker ? roster.types[rosterPicker.key][rosterPicker.field].minutes : 0}
         onDismiss={() => setRosterPicker(null)}

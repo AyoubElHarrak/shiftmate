@@ -9,7 +9,6 @@ import { View, FlatList } from 'react-native'
 import { Text, Button, List, Chip, Snackbar, Dialog, Portal, TouchableRipple, useTheme } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { format, parseISO, startOfDay, startOfWeek, addDays, addWeeks } from 'date-fns'
-import { es } from 'date-fns/locale'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import { AppContext } from '../context/AppContext'
@@ -18,9 +17,8 @@ import { entriesBetween } from '../utils/periods'
 import ScreenHeader from '../components/ScreenHeader'
 import ClockReminder from '../components/ClockReminder'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
+import { useT, hrs, capitalize, dayLong, dayShort } from '../i18n'
 
-const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
-const hrs = n => `${n.toFixed(2).replace('.', ',')} h`
 const sumHours = list => list.reduce((s, e) => s + shiftHours(e), 0)
 
 // Reloj que se actualiza cada segundo mientras hay un fichaje en curso.
@@ -40,6 +38,7 @@ export default function PunchScreen() {
   const navigation = useNavigation()
   const theme      = useTheme()
   const styles     = useStyles()
+  const t          = useT()
   const { entries, jobs, activeShift, clockIn, clockOut, cancelClock } = useContext(AppContext)
   const now = useNow(!!activeShift)
 
@@ -70,10 +69,10 @@ export default function PunchScreen() {
 
   const onClockOut = () => {
     const r = clockOut(new Date())
-    if (r.shift) setSnack(`Turno guardado: ${shiftLabel(r.shift)} · ${hrs(shiftHours(r.shift))}`)
-    else if (r.error === 'too-short') setSnack('Ha pasado menos de un minuto. Espera o cancela el fichaje.')
+    if (r.shift) setSnack(t('Turno guardado: {shift} · {hours}', { shift: shiftLabel(r.shift), hours: hrs(shiftHours(r.shift)) }))
+    else if (r.error === 'too-short') setSnack(t('Ha pasado menos de un minuto. Espera o cancela el fichaje.'))
     else if (r.error === 'overlap') {
-      setSnack(`Se solapa con el turno ${shiftLabel(r.clash)} del ${format(parseISO(r.clash.start), 'dd/MM')}. Corrígelo en el Calendario.`)
+      setSnack(t('Se solapa con el turno {shift} del {date}. Corrígelo en el Calendario.', { shift: shiftLabel(r.clash), date: format(parseISO(r.clash.start), 'dd/MM') }))
     }
   }
 
@@ -81,39 +80,39 @@ export default function PunchScreen() {
 
   const header = (
     <View>
-      <ScreenHeader title="Fichar" subtitle={capitalize(format(new Date(), "EEEE d 'de' MMMM", { locale: es }))} />
+      <ScreenHeader title={t('Fichar')} subtitle={capitalize(dayLong(new Date()))} />
       <ClockReminder onDone={setSnack} />
       <View style={[styles.punchCard, activeShift && styles.punchCardActive]} testID="punch-card">
         {activeShift ? (
           <>
             <View style={styles.liveRow}>
               <View style={styles.liveDot} />
-              <Text style={styles.status}>Trabajando{activeJob?.name ? ` · ${activeJob.name}` : ''}</Text>
+              <Text style={styles.status}>{t('Trabajando')}{activeJob?.name ? ` · ${activeJob.name}` : ''}</Text>
             </View>
             <Text style={styles.since}>
-              Desde las {format(parseISO(activeShift.start), 'HH:mm')}
+              {t('Desde las {time}', { time: format(parseISO(activeShift.start), 'HH:mm') })}
               {format(parseISO(activeShift.start), 'yyyy-MM-dd') !== format(now, 'yyyy-MM-dd') &&
-                ` del ${format(parseISO(activeShift.start), 'dd/MM')}`}
+                t(' del {d}', { d: format(parseISO(activeShift.start), 'dd/MM') })}
             </Text>
             <Text style={styles.timer} testID="punch-timer">{elapsedLabel(activeShift.start, now)}</Text>
             <Button mode="contained" icon="logout" buttonColor="#DC2626" textColor="#FFFFFF" onPress={onClockOut} style={styles.bigBtn}
               contentStyle={styles.bigBtnContent} labelStyle={styles.bigBtnLabel}>
-              Fichar salida
+              {t('Fichar salida')}
             </Button>
-            <Button mode="text" onPress={() => setConfirmCancel(true)}>Cancelar fichaje</Button>
+            <Button mode="text" onPress={() => setConfirmCancel(true)}>{t('Cancelar fichaje')}</Button>
           </>
         ) : (
           <>
             <View style={styles.idleIcon}>
               <MaterialCommunityIcons name="clock-outline" size={34} color={theme.colors.primary} />
             </View>
-            <Text style={styles.status}>Sin fichaje en curso</Text>
+            <Text style={styles.status}>{t('Sin fichaje en curso')}</Text>
             {jobs.length > 1 && (
               <View style={styles.chips}>
                 {jobs.map(j => (
                   <Chip key={j.id} selected={selectedJobId === j.id} showSelectedOverlay
                     icon={({ size }) => <MaterialCommunityIcons name="circle" size={size - 6} color={jobColor(jobs, j.id)} />}
-                    accessibilityLabel={`Fichar como: ${j.name || `Perfil ${j.id}`}`}
+                    accessibilityLabel={t('Fichar como: {name}', { name: j.name || j.id })}
                     onPress={() => setJobId(j.id)} style={styles.chip}>
                     {j.name || `Perfil ${j.id}`}
                   </Chip>
@@ -123,7 +122,7 @@ export default function PunchScreen() {
             {jobs.length === 1 && <Text style={styles.since}>{jobs[0].name}</Text>}
             <Button mode="contained" icon="login" onPress={() => clockIn(selectedJobId)} style={styles.bigBtn}
               contentStyle={styles.bigBtnContent} labelStyle={styles.bigBtnLabel}>
-              Fichar entrada
+              {t('Fichar entrada')}
             </Button>
           </>
         )}
@@ -131,16 +130,16 @@ export default function PunchScreen() {
 
       <View style={styles.stats} testID="punch-stats">
         <View style={styles.stat}>
-          <Text style={styles.statLabel}>Hoy</Text>
+          <Text style={styles.statLabel}>{t('Hoy')}</Text>
           <Text style={styles.statValue}>{hrs(hoursToday)}</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statLabel}>Esta semana</Text>
+          <Text style={styles.statLabel}>{t('Esta semana')}</Text>
           <Text style={styles.statValue}>{hrs(hoursWeek)}</Text>
         </View>
       </View>
 
-      <Text style={styles.title}>Últimos turnos</Text>
+      <Text style={styles.title}>{t('Últimos turnos')}</Text>
     </View>
   )
 
@@ -162,8 +161,8 @@ export default function PunchScreen() {
               <View style={styles.recentRow}>
                 <View style={[styles.recentDot, { backgroundColor: jobColor(jobs, job?.id) }]} />
                 <View style={styles.recentBody}>
-                  <Text style={styles.recentTitle}>{capitalize(format(parseISO(item.start), 'EEE d MMM', { locale: es }))} · {shiftLabel(item)}</Text>
-                  <Text style={styles.recentMeta}>{job?.name || 'Sin perfil'}</Text>
+                  <Text style={styles.recentTitle}>{capitalize(dayShort(parseISO(item.start)))} · {shiftLabel(item)}</Text>
+                  <Text style={styles.recentMeta}>{job?.name || t('Sin perfil')}</Text>
                 </View>
                 <Text style={styles.recentHours}>{hrs(shiftHours(item))}</Text>
                 <List.Icon icon="chevron-right" color={theme.colors.muted} />
@@ -171,19 +170,19 @@ export default function PunchScreen() {
             </TouchableRipple>
           )
         }}
-        ListEmptyComponent={<Text style={styles.empty}>No hay turnos aún.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{t('No hay turnos aún.')}</Text>}
       />
 
       <Portal>
         <Dialog visible={confirmCancel} onDismiss={() => setConfirmCancel(false)}>
-          <Dialog.Title>Cancelar fichaje</Dialog.Title>
+          <Dialog.Title>{t('Cancelar fichaje')}</Dialog.Title>
           <Dialog.Content>
-            <Text>Se descartará el fichaje en curso sin guardar ningún turno.</Text>
+            <Text>{t('Se descartará el fichaje en curso sin guardar ningún turno.')}</Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmCancel(false)}>Volver</Button>
-            <Button textColor={theme.colors.error} onPress={() => { cancelClock(); setConfirmCancel(false); setSnack('Fichaje cancelado') }}>
-              Descartar
+            <Button onPress={() => setConfirmCancel(false)}>{t('Volver')}</Button>
+            <Button textColor={theme.colors.error} onPress={() => { cancelClock(); setConfirmCancel(false); setSnack(t('Fichaje cancelado')) }}>
+              {t('Descartar')}
             </Button>
           </Dialog.Actions>
         </Dialog>

@@ -9,9 +9,11 @@ import { Text, TextInput, SegmentedButtons, Button, HelperText } from 'react-nat
 import { AppContext } from '../context/AppContext'
 import { vacationConfig } from '../utils/absences'
 import { font, cardStyle, makeStyles } from '../theme'
+import { useT } from '../i18n'
 
 export default function VacationSettings() {
   const styles = useStyles()
+  const t = useT()
   const { settings, setVacationConfig } = useContext(AppContext)
   const current = vacationConfig(settings)
   const [mode, setMode] = useState(current.mode)
@@ -21,7 +23,7 @@ export default function VacationSettings() {
 
   return (
     <View style={styles.section} testID="vacation-settings">
-      <Text style={styles.title}>Vacaciones</Text>
+      <Text style={styles.title}>{t('Vacaciones')}</Text>
       <SegmentedButtons
         value={mode}
         onValueChange={m => {
@@ -29,21 +31,21 @@ export default function VacationSettings() {
           if (allowance === '22' && m === 'natural') setAllowance('30')
           if (allowance === '30' && m === 'working') setAllowance('22')
         }}
-        buttons={[{ value: 'working', label: 'Laborables' }, { value: 'natural', label: 'Naturales' }]}
+        buttons={[{ value: 'working', label: t('Laborables') }, { value: 'natural', label: t('Naturales') }]}
         style={styles.segmented}
       />
-      <TextInput mode="outlined" label="Días de vacaciones al año" accessibilityLabel="Días de vacaciones al año"
+      <TextInput mode="outlined" label={t('Días de vacaciones al año')} accessibilityLabel={t('Días de vacaciones al año')}
         keyboardType="number-pad" value={allowance}
         onChangeText={t => setAllowance(t.replace(/[^0-9]/g, '').slice(0, 3))} />
       <HelperText type="info" visible>
         {mode === 'natural'
-          ? 'Cuentan todos los días marcados (lo habitual son 30 al año).'
-          : 'No cuentan sábados, domingos ni festivos (lo habitual son 22 al año).'}
+          ? t('Cuentan todos los días marcados (lo habitual son 30 al año).')
+          : t('No cuentan sábados, domingos ni festivos (lo habitual son 22 al año).')}
       </HelperText>
       {dirty && (
         <Button mode="contained-tonal" style={styles.btn}
           onPress={() => setVacationConfig({ allowance: Number(allowance) || 0, mode })}>
-          Guardar
+          {t('Guardar')}
         </Button>
       )}
     </View>

@@ -8,14 +8,16 @@ import { View } from 'react-native'
 import { Text, IconButton } from 'react-native-paper'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
 import { font, cardStyle, makeStyles } from '../theme'
+import { t, useT, dec } from '../i18n'
 
 const MAX_BAR_HEIGHT = 90
 const MIN_BAR_HEIGHT = 3
 
-const fmtHours = h => (!h ? '' : Number.isInteger(h) ? String(h) : h.toFixed(1).replace('.', ','))
+const fmtHours = h => (!h ? '' : Number.isInteger(h) ? String(h) : dec(h, 1))
 
 export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID, color, format = fmtHours, valueKey = 'hours' }) {
   const styles = useStyles()
+  useT()
   const max = Math.max(...bars.map(b => b[valueKey]), 1)
 
   const onHandlerStateChange = ({ nativeEvent }) => {
@@ -27,9 +29,9 @@ export default function HoursBarChart({ title, bars = [], onPrev, onNext, testID
   return (
     <View style={styles.card} testID={testID}>
       <View style={styles.header}>
-        <IconButton icon="chevron-left" accessibilityLabel="Anterior" onPress={onPrev} />
+        <IconButton icon="chevron-left" accessibilityLabel={t('Anterior')} onPress={onPrev} />
         <Text style={styles.title}>{title}</Text>
-        <IconButton icon="chevron-right" accessibilityLabel="Siguiente" onPress={onNext} />
+        <IconButton icon="chevron-right" accessibilityLabel={t('Siguiente')} onPress={onNext} />
       </View>
       <PanGestureHandler activeOffsetX={[-20, 20]} onHandlerStateChange={onHandlerStateChange}>
         <View style={styles.chart}>

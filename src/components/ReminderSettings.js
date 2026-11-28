@@ -8,29 +8,30 @@ import { Text, Switch, Chip } from 'react-native-paper'
 import { AppContext } from '../context/AppContext'
 import { reminderConfig, REMINDER_MINUTES } from '../utils/reminders'
 import { font, cardStyle, makeStyles } from '../theme'
+import { useT } from '../i18n'
 
 export default function ReminderSettings() {
   const styles = useStyles()
+  const t = useT()
   const { settings, setReminderConfig } = useContext(AppContext)
   const cfg = reminderConfig(settings)
 
   return (
     <View style={styles.section} testID="reminder-settings">
       <View style={styles.row}>
-        <Text style={styles.title}>Aviso para fichar</Text>
-        <Switch value={cfg.enabled} accessibilityLabel="Aviso para fichar"
+        <Text style={styles.title}>{t('Aviso para fichar')}</Text>
+        <Switch value={cfg.enabled} accessibilityLabel={t('Aviso para fichar')}
           onValueChange={enabled => setReminderConfig({ ...cfg, enabled })} />
       </View>
       <Text style={styles.hint}>
-        Con tus turnos planificados, te avisa en Calendario y Fichar antes de entrar y si se te olvida fichar la
-        salida. Solo se ve con la app abierta: no envía notificaciones.
+        {t('Con tus turnos planificados, te avisa en Calendario y Fichar antes de entrar y si se te olvida fichar la salida. Solo se ve con la app abierta: no envía notificaciones.')}
       </Text>
       {cfg.enabled && (
         <View style={styles.chips}>
           {REMINDER_MINUTES.map(m => (
             <Chip key={m} compact selected={cfg.minutesBefore === m} showSelectedOverlay style={styles.chip}
               onPress={() => setReminderConfig({ ...cfg, minutesBefore: m })}>
-              {m} min antes
+              {t('{m} min antes', { m })}
             </Chip>
           ))}
         </View>

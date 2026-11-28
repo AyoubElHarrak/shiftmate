@@ -11,15 +11,16 @@ import {
 import { font, cardStyle, makeStyles } from '../theme'
 import { DatePickerModal } from 'react-native-paper-dates'
 import { format, parseISO } from 'date-fns'
-import { es } from 'date-fns/locale'
 import { AppContext } from '../context/AppContext'
 import { REGIONS, regionName } from '../utils/holidays'
+import { useT, dayLong, getLanguage } from '../i18n'
 
-const fmtDate = d => format(parseISO(d), "EEE d 'de' MMMM yyyy", { locale: es })
+const fmtDate = d => `${dayLong(parseISO(d))} ${d.slice(0, 4)}`
 
 export default function HolidaySettings() {
   const styles = useStyles()
   const theme  = useTheme()
+  const t = useT()
   const { settings, setRegion, addCustomHoliday, removeCustomHoliday, holidayList } = useContext(AppContext)
   const [regionOpen, setRegionOpen] = useState(false)
   const [newHoliday, setNewHoliday] = useState(null) // { date, name } mientras se añade
@@ -31,30 +32,29 @@ export default function HolidaySettings() {
   const hasDownloaded = thisYear.some(h => h.kind !== 'local')
 
   const saveHoliday = () => {
-    if (!newHoliday?.date) { setError('Elige la fecha.'); return }
+    if (!newHoliday?.date) { setError(t('Elige la fecha.')); return }
     if (newHoliday.original && newHoliday.original !== newHoliday.date) removeCustomHoliday(newHoliday.original)
-    addCustomHoliday({ date: newHoliday.date, name: newHoliday.name.trim() || 'Festivo local' })
+    addCustomHoliday({ date: newHoliday.date, name: newHoliday.name.trim() || t('Festivo local') })
     setNewHoliday(null)
   }
 
   return (
     <View style={styles.section} testID="holiday-settings">
-      <Text style={styles.title}>Festivos</Text>
+      <Text style={styles.title}>{t('Festivos')}</Text>
       <Text style={styles.hint}>
-        Las horas en festivo cobran el plus de festivos. Los nacionales y autonómicos se descargan
-        solos; los locales de tu municipio añádelos a mano.
+        {t('Las horas en festivo cobran el plus de festivos. Los nacionales y autonómicos se descargan solos; los locales de tu municipio añádelos a mano.')}
       </Text>
 
       <List.Item
-        title="Comunidad autónoma"
-        description={regionName(settings.region) || 'Ninguna (solo festivos nacionales)'}
+        title={t('Comunidad autónoma')}
+        description={regionName(settings.region) || t('Ninguna (solo festivos nacionales)')}
         left={p => <List.Icon {...p} icon="map-marker-outline" color={theme.colors.primary} />}
         onPress={() => setRegionOpen(true)}
         style={styles.item}
       />
 
-      <Text style={styles.subTitle}>Festivos locales</Text>
-      {settings.customHolidays.length === 0 && <Text style={styles.hint}>No has añadido ninguno.</Text>}
+      <Text style={styles.subTitle}>{t('Festivos locales')}</Text>
+      {settings.customHolidays.length === 0 && <Text style={styles.hint}>{t('No has añadido ninguno.')}</Text>}
       {settings.customHolidays.map(h => (
         <List.Item
           key={h.date}
@@ -64,68 +64,68 @@ export default function HolidaySettings() {
           style={styles.item}
           onPress={() => { setError(''); setNewHoliday({ date: h.date, name: h.name, original: h.date }) }}
           right={() => (
-            <IconButton icon="delete" accessibilityLabel={`Eliminar festivo ${h.name}`}
+            <IconButton icon="delete" accessibilityLabel={t('Eliminar festivo {name}', { name: h.name })}
               onPress={() => removeCustomHoliday(h.date)} />
           )}
         />
       ))}
       <Button mode="outlined" icon="plus" style={styles.addBtn}
         onPress={() => { setError(''); setNewHoliday({ date: null, name: '' }) }}>
-        Añadir festivo local
+        {t('Añadir festivo local')}
       </Button>
 
-      <List.Accordion title={`Festivos que se aplican en ${year} (${thisYear.length})`} testID="holiday-list"
+      <List.Accordion title={t('Festivos que se aplican en {year} ({n})', { year, n: thisYear.length })} testID="holiday-list"
         style={styles.item}>
         {!hasDownloaded && (
           <Text style={[styles.hint, styles.pad]}>
-            Aún no se han descargado los festivos de {year}. Se descargarán cuando haya conexión.
+            {t('Aún no se han descargado los festivos de {year}. Se descargarán cuando haya conexión.', { year })}
           </Text>
         )}
         {thisYear.map(h => (
-          <List.Item key={h.date} title={h.name} description={`${fmtDate(h.date)} · ${h.kind}`} />
+          <List.Item key={h.date} title={h.name} description={`${fmtDate(h.date)} · ${t(h.kind)}`} />
         ))}
       </List.Accordion>
 
       <Portal>
         <Dialog visible={regionOpen} onDismiss={() => setRegionOpen(false)} style={styles.dialog}>
-          <Dialog.Title>Comunidad autónoma</Dialog.Title>
+          <Dialog.Title>{t('Comunidad autónoma')}</Dialog.Title>
           <Dialog.ScrollArea>
             <ScrollView>
               <RadioButton.Group value={settings.region || ''} onValueChange={v => { setRegion(v || null); setRegionOpen(false) }}>
-                <RadioButton.Item label="Ninguna (solo nacionales)" value="" />
+                <RadioButton.Item label={t('Ninguna (solo nacionales)')} value="" />
                 {REGIONS.map(r => <RadioButton.Item key={r.code} label={r.name} value={r.code} />)}
               </RadioButton.Group>
             </ScrollView>
           </Dialog.ScrollArea>
           <Dialog.Actions>
-            <Button onPress={() => setRegionOpen(false)}>Cerrar</Button>
+            <Button onPress={() => setRegionOpen(false)}>{t('Cerrar')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={!!newHoliday && !pickDate} onDismiss={() => setNewHoliday(null)}>
-          <Dialog.Title>Festivo local</Dialog.Title>
+          <Dialog.Title>{t('Festivo local')}</Dialog.Title>
           <Dialog.Content>
             <Button mode="outlined" icon="calendar" onPress={() => setPickDate(true)} style={styles.addBtn}>
-              {newHoliday?.date ? fmtDate(newHoliday.date) : 'Elegir fecha'}
+              {newHoliday?.date ? fmtDate(newHoliday.date) : t('Elegir fecha')}
             </Button>
             <TextInput
               mode="outlined"
-              label="Nombre (opcional)"
-              accessibilityLabel="Nombre del festivo"
+              label={t('Nombre (opcional)')}
+              accessibilityLabel={t('Nombre del festivo')}
               value={newHoliday?.name || ''}
               onChangeText={name => setNewHoliday(h => ({ ...h, name }))}
             />
             {!!error && <HelperText type="error" visible>{error}</HelperText>}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setNewHoliday(null)}>Cancelar</Button>
-            <Button onPress={saveHoliday}>Guardar</Button>
+            <Button onPress={() => setNewHoliday(null)}>{t('Cancelar')}</Button>
+            <Button onPress={saveHoliday}>{t('Guardar')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
       <DatePickerModal
-        locale="es"
+        locale={getLanguage()}
         mode="single"
         visible={pickDate}
         date={newHoliday?.date ? parseISO(newHoliday.date) : undefined}
@@ -134,8 +134,8 @@ export default function HolidaySettings() {
           setPickDate(false)
           if (date) { setError(''); setNewHoliday(h => ({ ...h, date: format(date, 'yyyy-MM-dd') })) }
         }}
-        saveLabel="Aceptar"
-        label="Fecha del festivo"
+        saveLabel={t('Aceptar')}
+        label={t('Fecha del festivo')}
       />
     </View>
   )

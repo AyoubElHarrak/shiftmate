@@ -20,6 +20,7 @@
 import { calcSummary } from './calculations'
 import { jobForShift, shiftHours } from './shifts'
 import { startOfWeek, parseISO } from 'date-fns'
+import { monthInitial } from '../i18n'
 
 const round2 = n => Math.round(n * 100) / 100
 const num    = v => {
@@ -170,7 +171,6 @@ export function calcPayroll(entries, jobs = [], holidays = [], options = {}) {
   return { byJob, total }
 }
 
-const MONTH_LABELS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 
 /**
  * Resumen de un año: nómina de cada mes (con sus importes mensuales fijos) y
@@ -179,7 +179,8 @@ const MONTH_LABELS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'
  */
 export function calcYear(entries, jobs = [], holidays = [], year) {
   const list = Array.isArray(entries) ? entries : []
-  const perMonth = MONTH_LABELS.map((label, m) => {
+  const perMonth = Array.from({ length: 12 }, (_, m) => {
+    const label = monthInitial(m)
     const from = new Date(year, m, 1)
     const to   = new Date(year, m + 1, 1)
     const inMonth = list.filter(e => {

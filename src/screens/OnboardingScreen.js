@@ -11,6 +11,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { AppContext } from '../context/AppContext'
 import { font, makeStyles } from '../theme'
+import { useT } from '../i18n'
 
 const SLIDES = [
   {
@@ -36,6 +37,7 @@ export default function OnboardingScreen({ navigation }) {
   const styles = useStyles()
   const { jobs } = useContext(AppContext)
   const [index, setIndex] = useState(0)
+  const t = useT()
   const slide = SLIDES[index]
   const last = index === SLIDES.length - 1
 
@@ -47,21 +49,21 @@ export default function OnboardingScreen({ navigation }) {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.top}>
-        {!last && <Button onPress={finish}>Saltar</Button>}
+        {!last && <Button onPress={finish}>{t('Saltar')}</Button>}
       </View>
       <View style={styles.body}>
         <View style={styles.iconCircle}>
           <MaterialCommunityIcons name={slide.icon} size={72} color={theme.colors.primary} />
         </View>
-        <Text style={styles.title}>{slide.title}</Text>
-        <Text style={styles.text}>{slide.text}</Text>
+        <Text style={styles.title}>{t(slide.title)}</Text>
+        <Text style={styles.text}>{t(slide.text)}</Text>
       </View>
       <View style={styles.dots}>
         {SLIDES.map((_, i) => <View key={i} style={[styles.dot, i === index && styles.dotActive]} />)}
       </View>
       <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} labelStyle={styles.buttonLabel}
         onPress={() => (last ? finish() : setIndex(i => i + 1))}>
-        {last ? 'Comenzar' : 'Siguiente'}
+        {last ? t('Comenzar') : t('Siguiente')}
       </Button>
     </View>
   )

@@ -7,18 +7,19 @@
 // Así los dos PDF tienen el mismo contenido.
 
 import { format, parseISO } from 'date-fns'
-import { es } from 'date-fns/locale'
+import { t as tr, dec as i18nDec, fmt, getLanguage } from '../i18n'
 import { normalizeShift, paidShiftMinutes } from './calculations'
 import { calcPayroll, calcJobPayroll } from './payroll'
 import { jobForShift } from './shifts'
 import { ABSENCE_TYPES, ABSENCE_KEYS } from './absences'
 import { monthComparison } from './payslips'
 
-const dec = n => (Math.round((n || 0) * 100) / 100).toFixed(2).replace('.', ',')
-// Miles con punto: 1.234,50
+const dec = n => i18nDec(Math.round((n || 0) * 100) / 100)
+// Miles con punto: 1.234,50 (en inglés, 1,234.50)
 const money = n => {
-  const [int, frac] = dec(Math.abs(n)).split(',')
-  return `${n < 0 ? '-' : ''}${int.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${frac} €`
+  const en = getLanguage() === 'en'
+  const [int, frac] = (Math.round(Math.abs(n || 0) * 100) / 100).toFixed(2).split('.')
+  return `${n < 0 ? '-' : ''}${int.replace(/\B(?=(\d{3})+(?!\d))/g, en ? ',' : '.')}${en ? '.' : ','}${frac} €`
 }
 const hours = n => `${dec(n)} h`
 const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
@@ -55,7 +56,7 @@ export function buildMonthReport({
     const m = paidShiftMinutes(e, holidays)
     const { pay } = calcJobPayroll([e], j, holidays)
     return [
-      capitalize(format(s, 'EEE dd/MM', { locale: es })),
+      capitalize(fmt(s, 'EEE dd/MM')),
       ...(multiJob ? [j.name || '-'] : []),
       `${format(s, 'HH:mm')}-${format(en, 'HH:mm')}`,
       dec(m.totalMins / 60),
@@ -64,39 +65,39 @@ export function buildMonthReport({
       money(pay.total)
     ]
   })
-  const shiftColumns = ['Fecha', ...(multiJob ? ['Trabajo'] : []), 'Horario', 'Horas', 'Noct.', 'Fest.', 'Importe']
-  const shiftTotal = ['Total', ...(multiJob ? [''] : []), '', dec(t.hours.total), dec(t.hours.night), dec(t.hours.holiday), money(t.pay.total - t.pay.overtime)]
+  const shiftColumns = [tr('Fecha'), ...(multiJob ? [tr('Trabajo')] : []), tr('Horario'), tr('Horas'), tr('Noct.'), tr('Fest.'), tr('Importe')]
+  const shiftTotal = [tr('Total'), ...(multiJob ? [''] : []), '', dec(t.hours.total), dec(t.hours.night), dec(t.hours.holiday), money(t.pay.total - t.pay.overtime)]
 
   // Nómina estimada
   const pay = [
-    { label: 'Salario base', value: money(t.pay.base) },
-    { label: 'Plus nocturnidad', value: money(t.pay.night) },
-    { label: 'Plus festivos', value: money(t.pay.holiday) },
-    ...(t.pay.overtime > 0 ? [{ label: `Horas extra (${hours(t.hours.overtime)})`, value: money(t.pay.overtime) }] : []),
-    ...(t.extras > 0 ? [{ label: 'Conceptos extra', value: money(t.extras) }] : []),
-    ...(t.extraPay > 0 ? [{ label: 'Pagas extra', value: money(t.extraPay) }] : []),
-    { label: 'Bruto', value: money(t.gross), strong: true },
+    { label: tr('Salario base'), value: money(t.pay.base) },
+    { label: tr('Plus nocturnidad'), value: money(t.pay.night) },
+    { label: tr('Plus festivos'), value: money(t.pay.holiday) },
+    ...(t.pay.overtime > 0 ? [{ label: tr('Horas extra ({n})', { n: hours(t.hours.overtime) }), value: money(t.pay.overtime) }] : []),
+    ...(t.extras > 0 ? [{ label: tr('Conceptos extra'), value: money(t.extras) }] : []),
+    ...(t.extraPay > 0 ? [{ label: tr('Pagas extra'), value: money(t.extraPay) }] : []),
+    { label: tr('Bruto'), value: money(t.gross), strong: true },
     { label: 'IRPF', value: money(-t.deductions.irpf) },
-    { label: 'Seguridad Social', value: money(-t.deductions.ss) },
-    ...(t.deductions.other > 0 ? [{ label: 'Otras deducciones', value: money(-t.deductions.other) }] : []),
-    ...(t.nonTaxable > 0 ? [{ label: 'Otros conceptos (no tributan)', value: money(t.nonTaxable) }] : []),
-    { label: 'Neto estimado', value: money(t.net), strong: true }
+    { label: tr('Seguridad Social'), value: money(-t.deductions.ss) },
+    ...(t.deductions.other > 0 ? [{ label: tr('Otras deducciones'), value: money(-t.deductions.other) }] : []),
+    ...(t.nonTaxable > 0 ? [{ label: tr('Otros conceptos (no tributan)'), value: money(t.nonTaxable) }] : []),
+    { label: tr('Neto estimado'), value: money(t.net), strong: true }
   ]
   if (multiJob && payroll.byJob.length > 1) {
-    payroll.byJob.forEach(r => pay.push({ label: `${r.job?.name || 'Sin perfil'} (${hours(r.hours.total)})`, value: `${money(r.net)} neto`, muted: true }))
+    payroll.byJob.forEach(r => pay.push({ label: `${r.job?.name || tr('Sin perfil')} (${hours(r.hours.total)})`, value: tr('{n} neto', { n: money(r.net) }), muted: true }))
   }
 
   // Nómina real
   const slips = monthComparison(payroll.byJob, jobs, payslips[monthKey], jobId).filter(r => r.real)
   const payslip = slips.length ? slips.flatMap(r => {
     const c = r.comparison
-    const name = multiJob ? `${r.job?.name || 'Sin perfil'}: ` : ''
-    const status = c.status === 'match' ? 'coincide con lo estimado'
-      : `${money(Math.abs(c.net.diff))} ${c.status === 'less' ? 'menos' : 'más'} de lo estimado`
+    const name = multiJob ? `${r.job?.name || tr('Sin perfil')}: ` : ''
+    const status = c.status === 'match' ? tr('coincide con lo estimado')
+      : tr(c.status === 'less' ? '{n} menos de lo estimado' : '{n} más de lo estimado', { n: money(Math.abs(c.net.diff)) })
     return [
-      { label: `${name}Neto cobrado`, value: money(r.real.net), strong: true },
-      ...(r.real.gross != null ? [{ label: `${name}Bruto cobrado`, value: money(r.real.gross) }] : []),
-      { label: `${name}Diferencia`, value: status, alert: c.status !== 'match' }
+      { label: `${name}${tr('Neto cobrado')}`, value: money(r.real.net), strong: true },
+      ...(r.real.gross != null ? [{ label: `${name}${tr('Bruto cobrado')}`, value: money(r.real.gross) }] : []),
+      { label: `${name}${tr('Diferencia')}`, value: status, alert: c.status !== 'match' }
     ]
   }) : null
 
@@ -105,33 +106,34 @@ export function buildMonthReport({
     const days = Object.keys(absences).filter(d => absences[d] === k && d.startsWith(`${monthKey}-`)).sort()
     if (!days.length) return null
     return {
-      label: ABSENCE_TYPES[k].label,
-      value: `${days.length} ${days.length === 1 ? 'día' : 'días'} (${days.map(d => Number(d.slice(8))).join(', ')})`
+      label: tr(ABSENCE_TYPES[k].label),
+      value: `${days.length === 1 ? tr('1 día') : tr('{n} días', { n: days.length })} (${days.map(d => Number(d.slice(8))).join(', ')})`
     }
   }).filter(Boolean)
   if (vacation && (absenceRows.length || vacation.used > 0)) {
     absenceRows.push({
-      label: `Vacaciones ${vacation.year}`,
-      value: `${vacation.used} de ${vacation.allowance} usadas, quedan ${vacation.remaining}`
+      label: tr('Vacaciones {year}', { year: vacation.year }),
+      value: tr('{used} de {total} usadas, quedan {left}', { used: vacation.used, total: vacation.allowance, left: vacation.remaining })
     })
   }
 
   return {
     fileName: `shiftmate-mes-${format(monthStart, 'yyyyMM')}.pdf`,
-    title: `Resumen de ${format(monthStart, 'MMMM yyyy', { locale: es })}`,
-    subtitle: job ? job.name || 'Perfil' : jobs.length > 1 ? 'Todos los trabajos' : (jobs[0]?.name || ''),
-    generated: `Generado con ShiftMate el ${format(now, 'dd/MM/yyyy HH:mm')}`,
+    title: tr('Resumen de {month}', { month: fmt(monthStart, 'LLLL yyyy') }),
+    subtitle: job ? job.name || tr('Perfil') : jobs.length > 1 ? tr('Todos los trabajos') : (jobs[0]?.name || ''),
+    generated: tr('Generado con ShiftMate el {date}', { date: format(now, 'dd/MM/yyyy HH:mm') }),
     kpis: [
-      { label: 'Horas', value: hours(t.hours.total) },
-      { label: 'Turnos', value: String(list.length) },
-      { label: 'Bruto', value: money(t.gross) },
-      { label: 'Neto estimado', value: money(t.net) }
+      { label: tr('Horas'), value: hours(t.hours.total) },
+      { label: tr('Turnos'), value: String(list.length) },
+      { label: tr('Bruto'), value: money(t.gross) },
+      { label: tr('Neto estimado'), value: money(t.net) }
     ],
     shifts: { columns: shiftColumns, rows: shiftRows, total: shiftTotal },
     pay,
     payslip,
     absences: absenceRows.length ? absenceRows : null,
-    note: 'Importes estimados a partir de los turnos y del perfil de trabajo. No sustituyen a la nómina oficial.'
+    note: tr('Importes estimados a partir de los turnos y del perfil de trabajo. No sustituyen a la nómina oficial.'),
+    labels: { shifts: tr('Turnos'), noShifts: tr('No hay turnos este mes.'), pay: tr('Nómina estimada'), payslip: tr('Nómina real'), absences: tr('Ausencias') }
   }
 }
 
@@ -175,16 +177,16 @@ export function reportHtml(r) {
 ${r.subtitle ? `<div class="sub">${esc(r.subtitle)}</div>` : ''}
 <div class="gen">${esc(r.generated)}</div>
 <div class="kpis">${r.kpis.map(k => `<div class="kpi"><b>${esc(k.value)}</b><span>${esc(k.label)}</span></div>`).join('')}</div>
-<h2>Turnos</h2>
+<h2>${esc(r.labels.shifts)}</h2>
 ${r.shifts.rows.length ? `<table>
 <tr>${r.shifts.columns.map((c, i) => `<th class="${i >= numCols - 4 ? 'num' : ''}">${esc(c)}</th>`).join('')}</tr>
 ${r.shifts.rows.map(row => `<tr>${row.map((c, i) => `<td class="${i >= numCols - 4 ? 'num' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('')}
 <tr class="total">${r.shifts.total.map((c, i) => `<td class="${i >= numCols - 4 ? 'num' : ''}">${esc(c)}</td>`).join('')}</tr>
-</table>` : '<p class="empty">No hay turnos este mes.</p>'}
-<h2>Nómina estimada</h2>
+</table>` : `<p class="empty">${esc(r.labels.noShifts)}</p>`}
+<h2>${esc(r.labels.pay)}</h2>
 <table class="half">${rowsHtml(r.pay)}</table>
-${r.payslip ? `<h2>Nómina real</h2><table class="half">${rowsHtml(r.payslip)}</table>` : ''}
-${r.absences ? `<h2>Ausencias</h2><table class="half">${rowsHtml(r.absences)}</table>` : ''}
+${r.payslip ? `<h2>${esc(r.labels.payslip)}</h2><table class="half">${rowsHtml(r.payslip)}</table>` : ''}
+${r.absences ? `<h2>${esc(r.labels.absences)}</h2><table class="half">${rowsHtml(r.absences)}</table>` : ''}
 <p class="note">${esc(r.note)}</p>
 </body></html>`
 }
