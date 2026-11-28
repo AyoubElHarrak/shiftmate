@@ -1,7 +1,7 @@
 // src/screens/PunchScreen.js
 
 import React, { useContext, useMemo } from 'react'
-import { SafeAreaView, View, StyleSheet, FlatList } from 'react-native'
+import { View, StyleSheet, FlatList } from 'react-native'
 import { Text, Button, List, Divider } from 'react-native-paper'
 import { format, parseISO } from 'date-fns'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -40,7 +40,7 @@ export default function PunchScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F3F4F6' }}>
+    <View style={{ flex: 1, backgroundColor: '#F3F4F6' }}>
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <Button
           icon="calendar-month"
@@ -66,7 +66,7 @@ export default function PunchScreen() {
           }
         />
       </View>
-    </SafeAreaView>
+    </View>
   )
 }
 

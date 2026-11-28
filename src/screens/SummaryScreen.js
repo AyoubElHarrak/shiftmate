@@ -18,7 +18,7 @@ import { format }       from 'date-fns'
 import { es }           from 'date-fns/locale'
 import { generateCsv }  from '../utils/export'
 import { calcSummary }  from '../utils/calculations'
-import * as FileSystem  from 'expo-file-system'
+import { File, Paths }  from 'expo-file-system'
 import * as Sharing     from 'expo-sharing'
 
 export default function SummaryScreen() {
@@ -80,11 +80,10 @@ export default function SummaryScreen() {
       prefix === 'semana' ? weekStart : monthStart,
       prefix === 'semana' ? 'yyyyMMdd' : 'yyyyMM'
     )}.csv`
-    const uri = FileSystem.documentDirectory + name
-    await FileSystem.writeAsStringAsync(uri, csv, {
-      encoding: FileSystem.EncodingType.UTF8
-    })
-    await Sharing.shareAsync(uri)
+    const file = new File(Paths.document, name)
+    file.create({ overwrite: true })
+    await file.write(csv)
+    await Sharing.shareAsync(file.uri)
   }
 
   return (
