@@ -118,7 +118,7 @@ export default function CalendarScreen() {
   // Resumen del mes que se ve en el calendario (y previsión con lo planificado)
   const monthTotals = useMemo(() => {
     const to = addMonths(visibleMonth, 1)
-    const f = forecastPeriod(entries, planned, jobs, holidays, visibleMonth, to)
+    const f = forecastPeriod(entries, planned, jobs, holidays, visibleMonth, to, { includeMonthly: true, month: visibleMonth })
     return {
       shifts: entriesBetween(entries, visibleMonth, to).length,
       hours: f.worked.hours.total,

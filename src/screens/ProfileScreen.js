@@ -22,6 +22,8 @@ import { Formik, FieldArray } from 'formik'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
 import { jobForShift } from '../utils/shifts'
+import { EXTRA_PAY_MONTHS } from '../utils/payroll'
+import { SegmentedButtons } from 'react-native-paper'
 import ScreenHeader from '../components/ScreenHeader'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
@@ -42,6 +44,8 @@ const FIELD_LABELS = {
   socialSecurityReduction: 'Seguridad Social (%)'
 }
 
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
 // Validación
 const JobSchema = Yup.object().shape({
   name:       Yup.string().min(1, 'Debe tener al menos 1 carácter').notRequired(),
@@ -50,6 +54,7 @@ const JobSchema = Yup.object().shape({
   extraHolidayRate:       Yup.number().min(0, 'No negativo').notRequired(),
   weeklyHoursLimit:       Yup.number().min(0, 'No negativo').max(168, 'Máximo 168 h').notRequired(),
   overtimeRate:           Yup.number().min(0, 'No negativo').notRequired(),
+  extraPayAmount:         Yup.number().min(0, 'No negativo').notRequired(),
   irpfReduction:          Yup.number().min(0, 'No negativo').max(100, 'Hasta 100%').notRequired(),
   socialSecurityReduction:Yup.number().min(0, 'No negativo').max(100, 'Hasta 100%').notRequired(),
   earningsExtras:  Yup.array().of(
@@ -97,7 +102,10 @@ export default function ProfileScreen() {
     socialSecurityReduction: currentJob?.socialSecurityReduction?.toString() || '',
     earningsExtras:          currentJob?.earningsExtras || [],
     deductionExtras:         currentJob?.deductionExtras || [],
-    otherConcepts:           currentJob?.otherConcepts || []
+    otherConcepts:           currentJob?.otherConcepts || [],
+    extraPaysCount:          String(currentJob?.extraPaysCount ?? 0),
+    extraPayAmount:          currentJob?.extraPayAmount ? currentJob.extraPayAmount.toString() : '',
+    extraPaysMode:           currentJob?.extraPaysMode === 'prorated' ? 'prorated' : 'months'
   }
 
   const handleDelete = () => {
@@ -163,7 +171,10 @@ export default function ProfileScreen() {
             socialSecurityReduction:  parseFloat(values.socialSecurityReduction || 0),
             earningsExtras:           values.earningsExtras,
             deductionExtras:          values.deductionExtras,
-            otherConcepts:            values.otherConcepts
+            otherConcepts:            values.otherConcepts,
+            extraPaysCount:           parseInt(values.extraPaysCount, 10) || 0,
+            extraPayAmount:           parseFloat(values.extraPayAmount || 0),
+            extraPaysMode:            values.extraPaysMode
           }
           if (editingId) updateJob(jobData)
           else addJob(jobData)
@@ -249,6 +260,40 @@ export default function ProfileScreen() {
                 </>
               )}
             </FieldArray>
+
+            {/* Pagas extra */}
+            <Divider style={styles.divider}/>
+            <Text style={styles.subTitle}>Pagas extra</Text>
+            <SegmentedButtons
+              value={values.extraPaysCount}
+              onValueChange={v => setFieldValue('extraPaysCount', v)}
+              buttons={['0', '1', '2', '3', '4'].map(v => ({ value: v, label: v, accessibilityLabel: `${v} pagas extra`, style: styles.segBtn }))}
+              style={styles.segmented}
+            />
+            {values.extraPaysCount !== '0' && (
+              <>
+                <TextInput
+                  label="Importe bruto de cada paga (€)"
+                  accessibilityLabel="Importe de cada paga extra"
+                  mode="outlined"
+                  keyboardType="numeric"
+                  value={values.extraPayAmount}
+                  onChangeText={text => setFieldValue('extraPayAmount', normalizeDecimal(text))}
+                  style={styles.input}
+                />
+                <SegmentedButtons
+                  value={values.extraPaysMode}
+                  onValueChange={v => setFieldValue('extraPaysMode', v)}
+                  buttons={[{ value: 'months', label: 'En su mes' }, { value: 'prorated', label: 'Prorrateadas' }]}
+                  style={styles.segmented}
+                />
+                <Text style={styles.hint}>
+                  {values.extraPaysMode === 'prorated'
+                    ? `Cada mes se suma la parte proporcional: ${values.extraPaysCount} × importe / 12.`
+                    : `Se cobran en ${EXTRA_PAY_MONTHS[values.extraPaysCount].map(m => MONTHS[m - 1]).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`}
+                </Text>
+              </>
+            )}
 
             {/* BLOQUE 2: DEDUCCIONES */}
             <Text style={styles.blockTitle}>2. Deducciones (% del bruto)</Text>
@@ -404,6 +449,8 @@ const useStyles = makeStyles(t => ({
   blockTitle:      { fontFamily: font.semibold, fontSize:13, color: t.colors.muted, textTransform:'uppercase', letterSpacing:0.8, marginTop:20, marginBottom:8 },
   subTitle:        { fontFamily: font.medium, fontSize:14, color: t.colors.onSurface, marginVertical:8 },
   divider:         { marginVertical:8 },
+  segmented:       { marginBottom:8 },
+  segBtn:          { minWidth:0 },
 
   input:           { marginBottom:8, backgroundColor: t.colors.surface },
   row:             { flexDirection:'row', alignItems:'center', marginBottom:8 },

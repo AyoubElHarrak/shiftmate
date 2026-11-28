@@ -81,14 +81,14 @@ export default function SummaryScreen() {
 
   const week  = useMemo(() => calcPayroll(weekEntries, jobs, holidays), [weekEntries, jobs, holidays])
   const month = useMemo(
-    () => calcPayroll(monthEntries, jobs, holidays, { includeMonthly: true }),
-    [monthEntries, jobs, holidays]
+    () => calcPayroll(monthEntries, jobs, holidays, { includeMonthly: true, month: monthStart }),
+    [monthEntries, jobs, holidays, monthStart]
   )
   const m = month.total
   // Previsión del mes: lo trabajado más los turnos planificados
   const forecast = useMemo(() => {
     const plan = jobFilter === ALL ? planned : planned.filter(e => jobForShift(e, jobs)?.id === jobFilter)
-    return forecastPeriod(filtered, plan, jobs, holidays, monthStart, addMonths(monthStart, 1))
+    return forecastPeriod(filtered, plan, jobs, holidays, monthStart, addMonths(monthStart, 1), { includeMonthly: true, month: monthStart })
   }, [filtered, planned, jobs, holidays, monthStart, jobFilter])
   const goal = goalProgress(settings.monthlyGoal, m)
   const fmtGoal = (type, n) => (type === 'net' ? eur(n) : hrs(n))
@@ -288,6 +288,7 @@ export default function SummaryScreen() {
         <Row label="Plus festivos" value={eur(m.pay.holiday)} />
         {m.pay.overtime > 0 && <Row label="Plus horas extra" value={eur(m.pay.overtime)} />}
         {m.extras > 0 && <Row label="Conceptos extra" value={eur(m.extras)} />}
+        {m.extraPay > 0 && <Row label="Pagas extra" value={eur(m.extraPay)} />}
         <Row label="Bruto" value={eur(m.gross)} strong />
         <Divider style={styles.innerDivider} />
         <Row label="IRPF" value={eur(m.deductions.irpf)} negative />
@@ -380,6 +381,7 @@ export default function SummaryScreen() {
         <Row label="Horas" value={hrs(y.hours.total)} />
         <Row label="Nocturnas / festivas" value={`${hrs(y.hours.night)} / ${hrs(y.hours.holiday)}`} muted />
         {y.hours.overtime > 0 && <Row label="Horas extra" value={hrs(y.hours.overtime)} muted />}
+        {y.extraPay > 0 && <Row label="Pagas extra incluidas" value={eur(y.extraPay)} muted />}
         <Row label="Bruto" value={eur(y.gross)} />
         <Row label="IRPF retenido" value={eur(y.deductions.irpf)} negative />
         <Row label="Seguridad Social" value={eur(y.deductions.ss)} negative />

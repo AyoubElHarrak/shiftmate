@@ -40,9 +40,9 @@ test('resumen: semana sin importes fijos, mes con ellos, total con varios perfil
   const weekLines = week.trimEnd().split('\r\n')
   const i = weekLines.findIndex(l => l.startsWith('Resumen;'))
   expect(weekLines.slice(i + 1)).toEqual([
-    '"Hospital; urgencias";8,00;80,00;0,00;80,00;8,00;0,00;0,00;0,00;72,00;0,00;0,00',
-    'Bar;4,00;36,00;0,00;36,00;0,00;0,00;0,00;0,00;36,00;0,00;0,00',
-    'TOTAL;12,00;116,00;0,00;116,00;8,00;0,00;0,00;0,00;108,00;0,00;0,00'
+    '"Hospital; urgencias";8,00;80,00;0,00;80,00;8,00;0,00;0,00;0,00;72,00;0,00;0,00;0,00',
+    'Bar;4,00;36,00;0,00;36,00;0,00;0,00;0,00;0,00;36,00;0,00;0,00;0,00',
+    'TOTAL;12,00;116,00;0,00;116,00;8,00;0,00;0,00;0,00;108,00;0,00;0,00;0,00'
   ])
 
   const month = generateCsv(entries, jobs, [], { includeMonthly: true })

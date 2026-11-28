@@ -87,7 +87,7 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
   lines.push(line([
     'Resumen', 'Horas', 'Bruto por horas (€)', 'Conceptos extra (€)', 'Bruto (€)',
     'IRPF (€)', 'Seguridad Social (€)', 'Otras deducciones (€)',
-    'Otros conceptos (€)', 'Neto (€)', 'Horas extra', 'Plus horas extra (€)'
+    'Otros conceptos (€)', 'Neto (€)', 'Horas extra', 'Plus horas extra (€)', 'Pagas extra (€)'
   ]))
   for (const r of rows) {
     lines.push(line([
@@ -102,7 +102,8 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
       dec(r.nonTaxable),
       dec(r.net),
       dec(r.hours.overtime),
-      dec(r.pay.overtime)
+      dec(r.pay.overtime),
+      dec(r.extraPay)
     ]))
   }
 
@@ -132,7 +133,7 @@ export function generateYearCsv(entries = [], jobs = [], holidays = [], year) {
   ])
   MONTH_NAMES.forEach((name, m) => {
     const inMonth = list.filter(e => parseISO(e.start).getMonth() === m)
-    lines.push(row(name, calcPayroll(inMonth, jobs, holidays, { includeMonthly: true }).total))
+    lines.push(row(name, calcPayroll(inMonth, jobs, holidays, { includeMonthly: true, month: m + 1 }).total))
   })
   lines.push(row('TOTAL', calcYear(list, jobs, holidays, year).total))
 

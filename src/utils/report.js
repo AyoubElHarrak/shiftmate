@@ -43,7 +43,7 @@ export function buildMonthReport({
   const list = entries
     .filter(e => e?.start && e?.end)
     .sort((a, b) => parseISO(a.start) - parseISO(b.start))
-  const payroll = calcPayroll(list, jobs, holidays, { includeMonthly: true })
+  const payroll = calcPayroll(list, jobs, holidays, { includeMonthly: true, month: monthStart })
   const t = payroll.total
   const job = jobId ? jobs.find(j => j.id === jobId) : null
   const multiJob = !jobId && jobs.length > 1
@@ -74,6 +74,7 @@ export function buildMonthReport({
     { label: 'Plus festivos', value: money(t.pay.holiday) },
     ...(t.pay.overtime > 0 ? [{ label: `Horas extra (${hours(t.hours.overtime)})`, value: money(t.pay.overtime) }] : []),
     ...(t.extras > 0 ? [{ label: 'Conceptos extra', value: money(t.extras) }] : []),
+    ...(t.extraPay > 0 ? [{ label: 'Pagas extra', value: money(t.extraPay) }] : []),
     { label: 'Bruto', value: money(t.gross), strong: true },
     { label: 'IRPF', value: money(-t.deductions.irpf) },
     { label: 'Seguridad Social', value: money(-t.deductions.ss) },
