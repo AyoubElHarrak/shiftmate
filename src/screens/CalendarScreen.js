@@ -1,12 +1,13 @@
 // src/screens/CalendarScreen.js
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useContext } from 'react'
 import { View, StyleSheet, Alert } from 'react-native'
 import { Text, Button, Divider } from 'react-native-paper'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useRoute } from '@react-navigation/native'
 import { Calendar, LocaleConfig } from 'react-native-calendars'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { format, parseISO, isSameDay } from 'date-fns'
+import { AppContext } from '../context/AppContext'
 
 // Configuración locale español
 LocaleConfig.locales['es'] = {
@@ -19,7 +20,8 @@ LocaleConfig.locales['es'] = {
 LocaleConfig.defaultLocale = 'es'
 
 export default function CalendarScreen() {
-  const [records, setRecords]         = useState([])
+  const { entries: records, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
+  const route = useRoute()
   const [selectedDay, setSelectedDay] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [entryTime, setEntryTime]     = useState(null)
   const [exitTime, setExitTime]       = useState(null)
@@ -36,17 +38,17 @@ export default function CalendarScreen() {
     return new Date(y, m - 1, d, hours, minutes, 0, 0)
   }
 
+  // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
-    ;(async () => {
-      const saved = await AsyncStorage.getItem('punchRecords')
-      if (saved) setRecords(JSON.parse(saved))
-    })()
-  }, [])
+    if (route.params?.date) setSelectedDay(route.params.date)
+  }, [route.params?.date])
+
+  // parseISO interpreta 'yyyy-MM-dd' en hora local (new Date() lo haría en UTC).
+  const selectedDate = parseISO(selectedDay)
+  const isOnSelectedDay = r => isSameDay(parseISO(r.start), selectedDate)
 
   useEffect(() => {
-    const rec = records.find(r =>
-      isSameDay(parseISO(r.start), new Date(selectedDay))
-    )
+    const rec = records.find(isOnSelectedDay)
     if (rec) {
       setEntryTime(parseISO(rec.start))
       setExitTime(parseISO(rec.end))
@@ -70,7 +72,7 @@ export default function CalendarScreen() {
     setTempTime(exitTime || defaultDT)
   }
 
-  const saveRecord = async () => {
+  const saveRecord = () => {
     if (tempTime && timeTarget) {
       if (timeTarget === 'entry') setEntryTime(tempTime)
       else setExitTime(tempTime)
@@ -84,15 +86,9 @@ export default function CalendarScreen() {
     if (exit <= entryTime) exit = new Date(exit.getTime() + 24 * 3600 * 1000)
     const newRec = { start: entryTime.toISOString(), end: exit.toISOString() }
 
-    const arr = [...records]
-    const idx = arr.findIndex(r =>
-      isSameDay(parseISO(r.start), new Date(selectedDay))
-    )
-    if (idx >= 0) arr[idx] = newRec
-    else arr.unshift(newRec)
-
-    setRecords(arr)
-    await AsyncStorage.setItem('punchRecords', JSON.stringify(arr))
+    const existing = records.find(isOnSelectedDay)
+    if (existing) updateEntry({ ...existing, ...newRec })
+    else addEntry(newRec)
     Alert.alert('Guardado', 'Registro actualizado correctamente.')
   }
 
@@ -105,12 +101,8 @@ export default function CalendarScreen() {
         {
           text: 'Eliminar',
           style: 'destructive',
-          onPress: async () => {
-            const arr = records.filter(r =>
-              !isSameDay(parseISO(r.start), new Date(selectedDay))
-            )
-            setRecords(arr)
-            await AsyncStorage.setItem('punchRecords', JSON.stringify(arr))
+          onPress: () => {
+            records.filter(isOnSelectedDay).forEach(r => deleteEntry(r.id))
             setEntryTime(null)
             setExitTime(null)
             Alert.alert('Eliminado', 'Registro borrado correctamente.')
@@ -143,7 +135,7 @@ export default function CalendarScreen() {
       <Divider style={{ marginVertical: 16 }} />
 
       <Text style={styles.label}>
-        Fecha: {format(new Date(selectedDay), 'dd/MM/yyyy')}
+        Fecha: {format(selectedDate, 'dd/MM/yyyy')}
       </Text>
 
       <Button mode="outlined" onPress={onSelectEntry} style={styles.btn}>
@@ -185,9 +177,7 @@ export default function CalendarScreen() {
           : 'Guardar registro'}
       </Button>
 
-      {records.some(r =>
-        isSameDay(parseISO(r.start), new Date(selectedDay))
-      ) && (
+      {records.some(isOnSelectedDay) && (
         <Button
           mode="text"
           icon="delete"

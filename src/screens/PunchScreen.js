@@ -1,29 +1,23 @@
 // src/screens/PunchScreen.js
 
-import React, { useState, useEffect } from 'react'
-import { SafeAreaView, View, StyleSheet, FlatList } from 'react-native'
+import React, { useContext, useMemo } from 'react'
+import { View, StyleSheet, FlatList } from 'react-native'
 import { Text, Button, List, Divider } from 'react-native-paper'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { format, parseISO } from 'date-fns'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
+import { AppContext } from '../context/AppContext'
 
 export default function PunchScreen() {
   const insets = useSafeAreaInsets()
   const navigation = useNavigation()
-  const [records, setRecords] = useState([])
+  const { entries } = useContext(AppContext)
 
-  useEffect(() => {
-    ;(async () => {
-      const saved = await AsyncStorage.getItem('punchRecords')
-      if (saved) {
-        const arr = JSON.parse(saved)
-        // ordenar más recientes primero
-        arr.sort((a, b) => new Date(b.start) - new Date(a.start))
-        setRecords(arr)
-      }
-    })()
-  }, [])
+  // ordenar más recientes primero
+  const records = useMemo(
+    () => [...entries].sort((a, b) => new Date(b.start) - new Date(a.start)),
+    [entries]
+  )
 
   const goToCalendar = dayString => {
     // abre la pestaña Calendario y selecciona el día
@@ -46,7 +40,7 @@ export default function PunchScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F3F4F6' }}>
+    <View style={{ flex: 1, backgroundColor: '#F3F4F6' }}>
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <Button
           icon="calendar-month"
@@ -62,7 +56,7 @@ export default function PunchScreen() {
 
         <FlatList
           data={records}
-          keyExtractor={(_, i) => i.toString()}
+          keyExtractor={item => item.id}
           renderItem={renderItem}
           ItemSeparatorComponent={() => <Divider />}
           ListEmptyComponent={
@@ -72,7 +66,7 @@ export default function PunchScreen() {
           }
         />
       </View>
-    </SafeAreaView>
+    </View>
   )
 }
 
