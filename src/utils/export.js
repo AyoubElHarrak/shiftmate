@@ -2,7 +2,8 @@
 //
 // CSV de turnos pensado para abrirse directamente en Excel en español:
 // separador «;», coma decimal, UTF-8 con BOM (para que salgan bien las
-// tildes) y saltos de línea CRLF.
+// tildes) y saltos de línea CRLF. Con la app en inglés se usa «,» y punto
+// decimal, como espera Excel en inglés. Las cabeceras van en el idioma de la app.
 //
 // Contenido:
 //   1. Una fila por turno: fecha, perfil, entrada, salida, horas (total,
@@ -16,23 +17,27 @@ import { format, parseISO } from 'date-fns'
 import { paidShiftMinutes, normalizeShift } from './calculations'
 import { calcPayroll, calcJobPayroll, calcYear } from './payroll'
 import { jobForShift } from './shifts'
+import { t, getLanguage, fmt, capitalize } from '../i18n'
 
-const SEP = ';'
+const sep = () => (getLanguage() === 'en' ? ',' : ';')
 const EOL = '\r\n'
 const BOM = '﻿'
 
-const dec = n => (Math.round((n || 0) * 100) / 100).toFixed(2).replace('.', ',')
+const dec = n => {
+  const s = (Math.round((n || 0) * 100) / 100).toFixed(2)
+  return getLanguage() === 'en' ? s : s.replace('.', ',')
+}
 
 // Escapa un campo de texto. Los que empiezan por = + - @ se prefijan con '
 // para que Excel no los interprete como fórmulas.
 export function csvField(value) {
   let s = value == null ? '' : String(value)
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
-  if (/[";\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`
+  if (/[";,\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`
   return s
 }
 
-const line = cells => cells.join(SEP)
+const line = cells => cells.join(sep())
 
 const sortedShifts = entries => (Array.isArray(entries) ? entries : [])
   .filter(e => e && e.start && e.end)
@@ -43,7 +48,7 @@ function shiftLines(list, jobs, holidays) {
     'Fecha', 'Perfil', 'Entrada', 'Salida',
     'Horas', 'Horas normales', 'Horas nocturnas', 'Horas festivas',
     'Base (€)', 'Plus nocturnidad (€)', 'Plus festivos (€)', 'Bruto (€)', 'Descanso (min)', 'Nota'
-  ])]
+  ].map(h => csvField(t(h))))]
   for (const e of list) {
     const job = jobForShift(e, jobs) || {}
     const [start, end] = normalizeShift(e.start, e.end)
@@ -87,11 +92,11 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
   lines.push(line([
     'Resumen', 'Horas', 'Bruto por horas (€)', 'Conceptos extra (€)', 'Bruto (€)',
     'IRPF (€)', 'Seguridad Social (€)', 'Otras deducciones (€)',
-    'Otros conceptos (€)', 'Neto (€)', 'Horas extra', 'Plus horas extra (€)'
-  ]))
+    'Otros conceptos (€)', 'Neto (€)', 'Horas extra', 'Plus horas extra (€)', 'Pagas extra (€)'
+  ].map(h => csvField(t(h)))))
   for (const r of rows) {
     lines.push(line([
-      csvField(r.job?.name || 'Sin perfil'),
+      csvField(r.job?.name === 'TOTAL' ? t('TOTAL') : r.job?.name || t('Sin perfil')),
       dec(r.hours.total),
       dec(r.pay.total),
       dec(r.extras),
@@ -102,15 +107,15 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
       dec(r.nonTaxable),
       dec(r.net),
       dec(r.hours.overtime),
-      dec(r.pay.overtime)
+      dec(r.pay.overtime),
+      dec(r.extraPay)
     ]))
   }
 
   return BOM + lines.join(EOL) + EOL
 }
 
-const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
-  'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+const monthName = m => capitalize(fmt(new Date(2000, m, 1), 'LLLL'))
 
 /**
  * CSV de un año: filas por turno del año y resumen mes a mes (cada mes con
@@ -124,17 +129,18 @@ export function generateYearCsv(entries = [], jobs = [], holidays = [], year) {
   lines.push(line([
     'Mes', 'Horas', 'Horas extra', 'Bruto (€)', 'IRPF (€)', 'Seguridad Social (€)',
     'Otras deducciones (€)', 'Otros conceptos (€)', 'Neto (€)'
-  ]))
+  ].map(h => csvField(t(h)))))
   const row = (label, t) => line([
     label, dec(t.hours.total), dec(t.hours.overtime), dec(t.gross),
     dec(t.deductions.irpf), dec(t.deductions.ss), dec(t.deductions.other),
     dec(t.nonTaxable), dec(t.net)
   ])
-  MONTH_NAMES.forEach((name, m) => {
+  Array.from({ length: 12 }, (_, m) => m).forEach(m => {
+    const name = monthName(m)
     const inMonth = list.filter(e => parseISO(e.start).getMonth() === m)
-    lines.push(row(name, calcPayroll(inMonth, jobs, holidays, { includeMonthly: true }).total))
+    lines.push(row(name, calcPayroll(inMonth, jobs, holidays, { includeMonthly: true, month: m + 1 }).total))
   })
-  lines.push(row('TOTAL', calcYear(list, jobs, holidays, year).total))
+  lines.push(row(t('TOTAL'), calcYear(list, jobs, holidays, year).total))
 
   return BOM + lines.join(EOL) + EOL
 }

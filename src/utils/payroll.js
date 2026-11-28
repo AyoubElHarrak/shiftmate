@@ -6,6 +6,8 @@
 //   bruto por horas = horas × salario base + pluses de nocturnidad y festivos
 //                     + horas extra semanales × plus horas extra
 //   conceptos extra (+ €/mes)        → se suman al bruto (tributan)
+//   pagas extra                      → en sus meses (p. ej. junio y diciembre)
+//                                       o prorrateadas cada mes; tributan
 //   IRPF %, SS %, otras deducciones % → se descuentan del bruto
 //   otros conceptos (€/mes)          → se suman al neto (no tributan:
 //                                       dietas, transporte…)
@@ -18,6 +20,7 @@
 import { calcSummary } from './calculations'
 import { jobForShift, shiftHours } from './shifts'
 import { startOfWeek, parseISO } from 'date-fns'
+import { monthInitial } from '../i18n'
 
 const round2 = n => Math.round(n * 100) / 100
 const num    = v => {
@@ -28,6 +31,40 @@ const sumAmounts = list =>
   (Array.isArray(list) ? list : []).reduce((s, c) => s + num(c?.amount), 0)
 
 export const NO_JOB = '__sin_perfil__'
+
+// Meses en que se cobran las pagas extra según cuántas haya al año
+export const EXTRA_PAY_MONTHS = { 1: [12], 2: [6, 12], 3: [3, 6, 12], 4: [3, 6, 9, 12] }
+
+/** Ajustes de pagas extra de un perfil. */
+export function extraPayConfig(job = {}) {
+  const count = Math.min(4, Math.max(0, parseInt(job.extraPaysCount, 10) || 0))
+  return {
+    count,
+    amount: num(job.extraPayAmount),
+    prorated: job.extraPaysMode === 'prorated',
+    months: EXTRA_PAY_MONTHS[count] || []
+  }
+}
+
+/**
+ * Importe de pagas extra de un perfil en un mes (1–12).
+ * Prorrateadas: (pagas × importe) / 12 cada mes. Si no: el importe entero en
+ * los meses que tocan.
+ */
+export function extraPayFor(job, month) {
+  const c = extraPayConfig(job)
+  if (!c.count || !c.amount) return 0
+  if (c.prorated) return c.count * c.amount / 12
+  return c.months.includes(month) ? c.amount : 0
+}
+
+// Mes (1–12) del resumen: el que se indique o el del primer turno
+const monthOf = (option, entries) => {
+  if (option instanceof Date) return option.getMonth() + 1
+  if (Number.isInteger(option)) return option
+  const first = (Array.isArray(entries) ? entries : []).find(e => e?.start)
+  return first ? parseISO(first.start).getMonth() + 1 : null
+}
 
 /**
  * Horas extra: en cada semana (lunes–domingo) las horas pagadas que superan
@@ -49,7 +86,7 @@ export function overtimeHours(entries, weeklyLimit) {
 }
 
 /** Nómina de un único perfil para una lista de turnos. */
-export function calcJobPayroll(entries, job = {}, holidays = [], { includeMonthly = false } = {}) {
+export function calcJobPayroll(entries, job = {}, holidays = [], { includeMonthly = false, month } = {}) {
   const summary = calcSummary(entries, job, holidays)
   const otHours = overtimeHours(entries, job.weeklyHoursLimit)
   const otPay   = otHours * num(job.overtimeRate)
@@ -58,7 +95,8 @@ export function calcJobPayroll(entries, job = {}, holidays = [], { includeMonthl
   const hourly  = pay.total
 
   const extras     = includeMonthly ? sumAmounts(job.earningsExtras) : 0
-  const gross      = hourly + extras
+  const extraPay   = includeMonthly ? extraPayFor(job, monthOf(month, entries)) : 0
+  const gross      = hourly + extras + extraPay
   const irpf       = gross * num(job.irpfReduction) / 100
   const ss         = gross * num(job.socialSecurityReduction) / 100
   const other      = gross * sumAmounts(job.deductionExtras) / 100
@@ -69,6 +107,7 @@ export function calcJobPayroll(entries, job = {}, holidays = [], { includeMonthl
     hours,
     pay,
     extras:     round2(extras),
+    extraPay:   round2(extraPay),
     gross:      round2(gross),
     deductions: {
       irpf:  round2(irpf),
@@ -118,6 +157,7 @@ export function calcPayroll(entries, jobs = [], holidays = [], options = {}) {
       total:   add(r => r.pay.total)
     },
     extras:     add(r => r.extras),
+    extraPay:   add(r => r.extraPay),
     gross:      add(r => r.gross),
     deductions: {
       irpf:  add(r => r.deductions.irpf),
@@ -131,7 +171,6 @@ export function calcPayroll(entries, jobs = [], holidays = [], options = {}) {
   return { byJob, total }
 }
 
-const MONTH_LABELS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 
 /**
  * Resumen de un año: nómina de cada mes (con sus importes mensuales fijos) y
@@ -140,7 +179,8 @@ const MONTH_LABELS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'
  */
 export function calcYear(entries, jobs = [], holidays = [], year) {
   const list = Array.isArray(entries) ? entries : []
-  const perMonth = MONTH_LABELS.map((label, m) => {
+  const perMonth = Array.from({ length: 12 }, (_, m) => {
+    const label = monthInitial(m)
     const from = new Date(year, m, 1)
     const to   = new Date(year, m + 1, 1)
     const inMonth = list.filter(e => {
@@ -148,13 +188,16 @@ export function calcYear(entries, jobs = [], holidays = [], year) {
       const d = parseISO(e.start)
       return d >= from && d < to
     })
-    return { label, ...calcPayroll(inMonth, jobs, holidays, { includeMonthly: true }).total }
+    return { label, ...calcPayroll(inMonth, jobs, holidays, { includeMonthly: true, month: m + 1 }).total }
   })
   const add = path => round2(perMonth.reduce((s, r) => s + path(r), 0))
   return {
     months: perMonth.map(r => ({ label: r.label, hours: r.hours.total, net: r.net })),
     total: {
       hours:      { total: add(r => r.hours.total), night: add(r => r.hours.night), holiday: add(r => r.hours.holiday), overtime: add(r => r.hours.overtime || 0) },
+      pay:        { base: add(r => r.pay.base), night: add(r => r.pay.night), holiday: add(r => r.pay.holiday), overtime: add(r => r.pay.overtime) },
+      extras:     add(r => r.extras),
+      extraPay:   add(r => r.extraPay),
       gross:      add(r => r.gross),
       deductions: { irpf: add(r => r.deductions.irpf), ss: add(r => r.deductions.ss), other: add(r => r.deductions.other), total: add(r => r.deductions.total) },
       nonTaxable: add(r => r.nonTaxable),
@@ -180,4 +223,20 @@ export function goalProgress(goal, monthTotal) {
     ratio: Math.min(1, Math.max(0, current / target)),
     remaining: round2(Math.max(0, target - current))
   }
+}
+
+/**
+ * De dónde sale el bruto: sueldo base, cada plus, conceptos extra y pagas
+ * extra, con su parte del total. Solo las partes con importe.
+ * @returns {{ total, parts: Array<{ key, amount, share }>, plusShare }}
+ */
+export function grossComposition(t) {
+  const parts = [
+    ['base', t?.pay?.base], ['night', t?.pay?.night], ['holiday', t?.pay?.holiday],
+    ['overtime', t?.pay?.overtime], ['extras', t?.extras], ['extraPay', t?.extraPay]
+  ].map(([key, v]) => ({ key, amount: round2(v || 0) })).filter(p => p.amount > 0)
+  const total = round2(parts.reduce((s, p) => s + p.amount, 0))
+  const withShare = parts.map(p => ({ ...p, share: total ? p.amount / total : 0 }))
+  const plus = withShare.filter(p => ['night', 'holiday', 'overtime'].includes(p.key)).reduce((s, p) => s + p.amount, 0)
+  return { total, parts: withShare, plusShare: total ? plus / total : 0 }
 }

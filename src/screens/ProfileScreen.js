@@ -1,4 +1,6 @@
-// src/screens/SalaryConfigScreen.js
+// src/screens/ProfileScreen.js
+//
+// Pestaña «Perfil»: perfiles de trabajo con su sueldo, pluses y deducciones.
 
 import React, { useContext, useState } from 'react'
 import { View, ScrollView } from 'react-native'
@@ -19,9 +21,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { Formik, FieldArray } from 'formik'
 import * as Yup from 'yup'
 import { AppContext } from '../context/AppContext'
-import HolidaySettings from '../components/HolidaySettings'
-import BackupSettings from '../components/BackupSettings'
 import { jobForShift } from '../utils/shifts'
+import { EXTRA_PAY_MONTHS } from '../utils/payroll'
+import { useT, fmt } from '../i18n'
+import { SegmentedButtons } from 'react-native-paper'
 import ScreenHeader from '../components/ScreenHeader'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
@@ -36,11 +39,14 @@ const FIELD_LABELS = {
   hourlyRate:              'Salario base (€/h)',
   extraNightRate:          'Plus nocturnidad (€/h)',
   extraHolidayRate:        'Plus festivos (€/h)',
+  contractHours:           'Jornada de contrato (h/semana)',
   weeklyHoursLimit:        'Jornada semanal (h) para horas extra',
   overtimeRate:            'Plus horas extra (€/h)',
   irpfReduction:           'Retención IRPF (%)',
   socialSecurityReduction: 'Seguridad Social (%)'
 }
+
+const monthName = m => fmt(new Date(2000, m - 1, 1), 'LLLL')
 
 // Validación
 const JobSchema = Yup.object().shape({
@@ -48,8 +54,10 @@ const JobSchema = Yup.object().shape({
   hourlyRate: Yup.number().min(0, 'No negativo').notRequired(),
   extraNightRate:         Yup.number().min(0, 'No negativo').notRequired(),
   extraHolidayRate:       Yup.number().min(0, 'No negativo').notRequired(),
+  contractHours:          Yup.number().min(0, 'No negativo').max(168, 'Máximo 168 h').notRequired(),
   weeklyHoursLimit:       Yup.number().min(0, 'No negativo').max(168, 'Máximo 168 h').notRequired(),
   overtimeRate:           Yup.number().min(0, 'No negativo').notRequired(),
+  extraPayAmount:         Yup.number().min(0, 'No negativo').notRequired(),
   irpfReduction:          Yup.number().min(0, 'No negativo').max(100, 'Hasta 100%').notRequired(),
   socialSecurityReduction:Yup.number().min(0, 'No negativo').max(100, 'Hasta 100%').notRequired(),
   earningsExtras:  Yup.array().of(
@@ -72,10 +80,11 @@ const JobSchema = Yup.object().shape({
   ).notRequired(),
 })
 
-export default function SalaryConfigScreen() {
+export default function ProfileScreen() {
   const insets = useSafeAreaInsets()
   const theme  = useTheme()
   const styles = useStyles()
+  const t = useT()
   const { jobs = [], entries = [], addJob, updateJob, deleteJob } = useContext(AppContext)
   const [editingId, setEditingId] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -91,13 +100,17 @@ export default function SalaryConfigScreen() {
     hourlyRate:              currentJob?.hourlyRate?.toString() || '',
     extraNightRate:          currentJob?.extraNightRate?.toString() || '',
     extraHolidayRate:        currentJob?.extraHolidayRate?.toString() || '',
+    contractHours:           currentJob?.contractHours ? currentJob.contractHours.toString() : '',
     weeklyHoursLimit:        currentJob?.weeklyHoursLimit ? currentJob.weeklyHoursLimit.toString() : '',
     overtimeRate:            currentJob?.overtimeRate ? currentJob.overtimeRate.toString() : '',
     irpfReduction:           currentJob?.irpfReduction?.toString() || '',
     socialSecurityReduction: currentJob?.socialSecurityReduction?.toString() || '',
     earningsExtras:          currentJob?.earningsExtras || [],
     deductionExtras:         currentJob?.deductionExtras || [],
-    otherConcepts:           currentJob?.otherConcepts || []
+    otherConcepts:           currentJob?.otherConcepts || [],
+    extraPaysCount:          String(currentJob?.extraPaysCount ?? 0),
+    extraPayAmount:          currentJob?.extraPayAmount ? currentJob.extraPayAmount.toString() : '',
+    extraPaysMode:           currentJob?.extraPaysMode === 'prorated' ? 'prorated' : 'months'
   }
 
   const handleDelete = () => {
@@ -105,15 +118,15 @@ export default function SalaryConfigScreen() {
     deleteJob(currentJob.id)
     setEditingId(null)
     setConfirmDelete(false)
-    setSnack(`Perfil «${name}» eliminado`)
+    setSnack(t('Perfil «{name}» eliminado', { name }))
   }
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={styles.container}>
-      <ScreenHeader title="Configurar" subtitle="Perfiles, sueldo, festivos y copias" />
+      <ScreenHeader title={t('Perfil')} subtitle={t('Tus trabajos, sueldo y pluses')} />
       <View style={styles.card}>
-      <Text style={styles.title}>Perfiles de trabajo</Text>
+      <Text style={styles.title}>{t('Perfiles de trabajo')}</Text>
 
       {/* Selección de perfil */}
       <RadioButton.Group
@@ -126,7 +139,7 @@ export default function SalaryConfigScreen() {
             <View style={styles.flexOnly}>
               <RadioButton.Item
                 value={job.id}
-                label={job.name || `Perfil ${job.id}`}
+                label={job.name || `${t('Perfil')} ${job.id}`}
                 position="trailing"
                 labelStyle={styles.radioLabel}
                 style={styles.radioItem}
@@ -142,7 +155,7 @@ export default function SalaryConfigScreen() {
         icon="plus"
         style={styles.newButton}
       >
-        Nuevo perfil
+        {t('Nuevo perfil')}
       </Button>
       </View>
 
@@ -153,22 +166,26 @@ export default function SalaryConfigScreen() {
         onSubmit={(values, { resetForm }) => {
           const jobData = {
             id:                       editingId || Date.now().toString(),
-            name:                     values.name.trim() || currentJob?.name || `Perfil ${jobs.length + 1}`,
+            name:                     values.name.trim() || currentJob?.name || `${t('Perfil')} ${jobs.length + 1}`,
             hourlyRate:               parseFloat(values.hourlyRate || 0),
             extraNightRate:           parseFloat(values.extraNightRate || 0),
             extraHolidayRate:         parseFloat(values.extraHolidayRate || 0),
+            contractHours:            parseFloat(values.contractHours || 0),
             weeklyHoursLimit:         parseFloat(values.weeklyHoursLimit || 0),
             overtimeRate:             parseFloat(values.overtimeRate || 0),
             irpfReduction:            parseFloat(values.irpfReduction || 0),
             socialSecurityReduction:  parseFloat(values.socialSecurityReduction || 0),
             earningsExtras:           values.earningsExtras,
             deductionExtras:          values.deductionExtras,
-            otherConcepts:            values.otherConcepts
+            otherConcepts:            values.otherConcepts,
+            extraPaysCount:           parseInt(values.extraPaysCount, 10) || 0,
+            extraPayAmount:           parseFloat(values.extraPayAmount || 0),
+            extraPaysMode:            values.extraPaysMode
           }
           if (editingId) updateJob(jobData)
           else addJob(jobData)
 
-          setSnack(editingId ? 'Perfil actualizado' : 'Perfil creado')
+          setSnack(editingId ? t('Perfil actualizado') : t('Perfil creado'))
           resetForm()
           setEditingId(jobData.id)
         }}
@@ -182,11 +199,11 @@ export default function SalaryConfigScreen() {
           setFieldValue
         }) => (
           <View style={[styles.card, styles.form]}>
-            <Text style={styles.title}>{editingId ? `Editar «${currentJob?.name || ''}»` : 'Nuevo perfil'}</Text>
+            <Text style={styles.title}>{editingId ? t('Editar «{name}»', { name: currentJob?.name || '' }) : t('Nuevo perfil')}</Text>
 
             <TextInput
-              label="Nombre del perfil (p. ej. Hospital, Bar…)"
-              accessibilityLabel="Nombre del perfil"
+              label={t('Nombre del perfil (p. ej. Hospital, Bar…)')}
+              accessibilityLabel={t('Nombre del perfil')}
               mode="outlined"
               value={values.name}
               onChangeText={text => setFieldValue('name', text)}
@@ -195,12 +212,12 @@ export default function SalaryConfigScreen() {
             />
 
             {/* BLOQUE 1: REMUNERACIONES */}
-            <Text style={styles.blockTitle}>1. Remuneraciones</Text>
-            {['hourlyRate', 'extraNightRate', 'extraHolidayRate', 'weeklyHoursLimit', 'overtimeRate'].map(field => (
+            <Text style={styles.blockTitle}>{t('1. Remuneraciones')}</Text>
+            {['hourlyRate', 'extraNightRate', 'extraHolidayRate', 'contractHours', 'weeklyHoursLimit', 'overtimeRate'].map(field => (
               <React.Fragment key={field}>
                 <TextInput
-                  label={FIELD_LABELS[field]}
-                  accessibilityLabel={FIELD_LABELS[field]}
+                  label={t(FIELD_LABELS[field])}
+                  accessibilityLabel={t(FIELD_LABELS[field])}
                   mode="outlined"
                   keyboardType="numeric"
                   value={values[field]}
@@ -209,7 +226,7 @@ export default function SalaryConfigScreen() {
                   style={styles.input}
                 />
                 {touched[field] && errors[field] && (
-                  <Text style={styles.error}>{errors[field]}</Text>
+                  <Text style={styles.error}>{t(errors[field])}</Text>
                 )}
               </React.Fragment>
             ))}
@@ -217,11 +234,11 @@ export default function SalaryConfigScreen() {
               {({ push, remove }) => (
                 <>
                   <Divider style={styles.divider}/>
-                  <Text style={styles.subTitle}>Conceptos extra (+ €/mes, tributan)</Text>
+                  <Text style={styles.subTitle}>{t('Conceptos extra (+ €/mes, tributan)')}</Text>
                   {Array.isArray(values.earningsExtras) && values.earningsExtras.map((_, i) => (
                     <View key={i} style={styles.row}>
                       <TextInput
-                        placeholder="Descripción"
+                        placeholder={t('Descripción')}
                         mode="outlined"
                         style={[styles.input, styles.flex]}
                         value={values.earningsExtras[i].description}
@@ -244,19 +261,53 @@ export default function SalaryConfigScreen() {
                     icon="plus"
                     style={styles.addButton}
                   >
-                    Añadir remuneración
+                    {t('Añadir remuneración')}
                   </Button>
                 </>
               )}
             </FieldArray>
 
+            {/* Pagas extra */}
+            <Divider style={styles.divider}/>
+            <Text style={styles.subTitle}>{t('Pagas extra')}</Text>
+            <SegmentedButtons
+              value={values.extraPaysCount}
+              onValueChange={v => setFieldValue('extraPaysCount', v)}
+              buttons={['0', '1', '2', '3', '4'].map(v => ({ value: v, label: v, accessibilityLabel: t('{n} pagas extra', { n: v }), style: styles.segBtn }))}
+              style={styles.segmented}
+            />
+            {values.extraPaysCount !== '0' && (
+              <>
+                <TextInput
+                  label={t('Importe bruto de cada paga (€)')}
+                  accessibilityLabel={t('Importe de cada paga extra')}
+                  mode="outlined"
+                  keyboardType="numeric"
+                  value={values.extraPayAmount}
+                  onChangeText={text => setFieldValue('extraPayAmount', normalizeDecimal(text))}
+                  style={styles.input}
+                />
+                <SegmentedButtons
+                  value={values.extraPaysMode}
+                  onValueChange={v => setFieldValue('extraPaysMode', v)}
+                  buttons={[{ value: 'months', label: t('En su mes') }, { value: 'prorated', label: t('Prorrateadas') }]}
+                  style={styles.segmented}
+                />
+                <Text style={styles.hint}>
+                  {values.extraPaysMode === 'prorated'
+                    ? t('Cada mes se suma la parte proporcional: {n} × importe / 12.', { n: values.extraPaysCount })
+                    : t('Se cobran en {months}.', { months: EXTRA_PAY_MONTHS[values.extraPaysCount].map(monthName).join(', ').replace(/, ([^,]*)$/, ` ${t('y')} $1`) })}
+                </Text>
+              </>
+            )}
+
             {/* BLOQUE 2: DEDUCCIONES */}
-            <Text style={styles.blockTitle}>2. Deducciones (% del bruto)</Text>
+            <Text style={styles.blockTitle}>{t('2. Deducciones (% del bruto)')}</Text>
             {['irpfReduction', 'socialSecurityReduction'].map(field => (
               <React.Fragment key={field}>
                 <TextInput
-                  label={FIELD_LABELS[field]}
-                  accessibilityLabel={FIELD_LABELS[field]}
+                  label={t(FIELD_LABELS[field])}
+                  accessibilityLabel={t(FIELD_LABELS[field])}
                   mode="outlined"
                   keyboardType="numeric"
                   value={values[field]}
@@ -265,7 +316,7 @@ export default function SalaryConfigScreen() {
                   style={styles.input}
                 />
                 {touched[field] && errors[field] && (
-                  <Text style={styles.error}>{errors[field]}</Text>
+                  <Text style={styles.error}>{t(errors[field])}</Text>
                 )}
               </React.Fragment>
             ))}
@@ -273,11 +324,11 @@ export default function SalaryConfigScreen() {
               {({ push, remove }) => (
                 <>
                   <Divider style={styles.divider}/>
-                  <Text style={styles.subTitle}>Otras deducciones (% del bruto)</Text>
+                  <Text style={styles.subTitle}>{t('Otras deducciones (% del bruto)')}</Text>
                   {Array.isArray(values.deductionExtras) && values.deductionExtras.map((_, i) => (
                     <View key={i} style={styles.row}>
                       <TextInput
-                        placeholder="Descripción"
+                        placeholder={t('Descripción')}
                         mode="outlined"
                         style={[styles.input, styles.flex]}
                         value={values.deductionExtras[i].description}
@@ -300,22 +351,22 @@ export default function SalaryConfigScreen() {
                     icon="plus"
                     style={styles.addButton}
                   >
-                    Añadir deducción
+                    {t('Añadir deducción')}
                   </Button>
                 </>
               )}
             </FieldArray>
 
             {/* BLOQUE 3: OTROS CONCEPTOS */}
-            <Text style={styles.blockTitle}>3. Otros conceptos (+ €/mes, no tributan)</Text>
-            <Text style={styles.hint}>Dietas, plus de transporte… Se suman al neto.</Text>
+            <Text style={styles.blockTitle}>{t('3. Otros conceptos (+ €/mes, no tributan)')}</Text>
+            <Text style={styles.hint}>{t('Dietas, plus de transporte… Se suman al neto.')}</Text>
             <FieldArray name="otherConcepts">
               {({ push, remove }) => (
                 <>
                   {Array.isArray(values.otherConcepts) && values.otherConcepts.map((_, i) => (
                     <View key={i} style={styles.row}>
                       <TextInput
-                        placeholder="Descripción"
+                        placeholder={t('Descripción')}
                         mode="outlined"
                         style={[styles.input, styles.flex]}
                         value={values.otherConcepts[i].description}
@@ -338,7 +389,7 @@ export default function SalaryConfigScreen() {
                     icon="plus"
                     style={styles.addButton}
                   >
-                    Añadir concepto
+                    {t('Añadir concepto')}
                   </Button>
                 </>
               )}
@@ -349,7 +400,7 @@ export default function SalaryConfigScreen() {
               onPress={handleSubmit}
               style={styles.saveButton}
             >
-              {editingId ? 'Actualizar perfil' : 'Crear perfil'}
+              {editingId ? t('Actualizar perfil') : t('Crear perfil')}
             </Button>
             {editingId && (
               <Button
@@ -358,29 +409,27 @@ export default function SalaryConfigScreen() {
                 style={styles.deleteButton}
                 textColor={theme.colors.error}
               >
-                Eliminar perfil
+                {t('Eliminar perfil')}
               </Button>
             )}
           </View>
         )}
       </Formik>
 
-      <HolidaySettings />
-      <BackupSettings />
       <Portal>
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
-          <Dialog.Title>Eliminar perfil</Dialog.Title>
+          <Dialog.Title>{t('Eliminar perfil')}</Dialog.Title>
           <Dialog.Content>
             <Text>
-              ¿Eliminar «{currentJob?.name}»?
+              {t('¿Eliminar «{name}»?', { name: currentJob?.name })}
               {shiftsOfCurrent > 0 && (fallbackJob
-                ? ` Sus ${shiftsOfCurrent} turnos se calcularán con «${fallbackJob.name}».`
-                : ` Sus ${shiftsOfCurrent} turnos se quedarán sin perfil (0 €).`)}
+                ? ' ' + t('Sus {n} turnos se calcularán con «{name}».', { n: shiftsOfCurrent, name: fallbackJob.name })
+                : ' ' + t('Sus {n} turnos se quedarán sin perfil (0 €).', { n: shiftsOfCurrent }))}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDelete(false)}>Cancelar</Button>
-            <Button textColor={theme.colors.error} onPress={handleDelete}>Eliminar</Button>
+            <Button onPress={() => setConfirmDelete(false)}>{t('Cancelar')}</Button>
+            <Button textColor={theme.colors.error} onPress={handleDelete}>{t('Eliminar')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -406,6 +455,8 @@ const useStyles = makeStyles(t => ({
   blockTitle:      { fontFamily: font.semibold, fontSize:13, color: t.colors.muted, textTransform:'uppercase', letterSpacing:0.8, marginTop:20, marginBottom:8 },
   subTitle:        { fontFamily: font.medium, fontSize:14, color: t.colors.onSurface, marginVertical:8 },
   divider:         { marginVertical:8 },
+  segmented:       { marginBottom:8 },
+  segBtn:          { minWidth:0 },
 
   input:           { marginBottom:8, backgroundColor: t.colors.surface },
   row:             { flexDirection:'row', alignItems:'center', marginBottom:8 },

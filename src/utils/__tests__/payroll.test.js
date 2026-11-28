@@ -137,3 +137,44 @@ test('goalProgress', () => {
   expect(goalProgress(null, total)).toBeNull()
   expect(goalProgress({ type: 'hours', value: 0 }, total)).toBeNull()
 })
+
+describe('pagas extra', () => {
+  const { extraPayFor, calcPayroll: cp, calcYear: cy } = require('../payroll')
+  const job = { id: 'p', hourlyRate: 10, extraPaysCount: 2, extraPayAmount: 1200, irpfReduction: 10 }
+  const shift = (m) => ({ id: `s${m}`, start: new Date(2026, m - 1, 5, 8).toISOString(), end: new Date(2026, m - 1, 5, 16).toISOString(), jobId: 'p' })
+
+  test('en su mes: junio y diciembre', () => {
+    expect(extraPayFor(job, 6)).toBe(1200)
+    expect(extraPayFor(job, 12)).toBe(1200)
+    expect(extraPayFor(job, 7)).toBe(0)
+    expect(extraPayFor({ ...job, extraPaysCount: 3 }, 3)).toBe(1200)
+  })
+
+  test('prorrateadas: la parte de cada mes', () => {
+    expect(extraPayFor({ ...job, extraPaysMode: 'prorated' }, 7)).toBe(200)
+  })
+
+  test('se suman al bruto del mes y tributan', () => {
+    const t = cp([shift(6)], [job], [], { includeMonthly: true }).total
+    expect(t.extraPay).toBe(1200)
+    expect(t.gross).toBe(1280)
+    expect(t.deductions.irpf).toBe(128)
+    // Sin includeMonthly (resumen semanal) no cuentan
+    expect(cp([shift(6)], [job], []).total.extraPay).toBe(0)
+  })
+
+  test('el año suma las dos pagas', () => {
+    const y = cy([shift(1), shift(6), shift(12)], [job], [], 2026)
+    expect(y.total.extraPay).toBe(2400)
+    expect(y.total.gross).toBe(240 + 2400)
+  })
+})
+
+test('grossComposition reparte el bruto y calcula la parte de los pluses', () => {
+  const { grossComposition } = require('../payroll')
+  const c = grossComposition({ pay: { base: 800, night: 100, holiday: 50, overtime: 50 }, extras: 0, extraPay: 0 })
+  expect(c.total).toBe(1000)
+  expect(c.parts.map(p => p.key)).toEqual(['base', 'night', 'holiday', 'overtime'])
+  expect(c.plusShare).toBeCloseTo(0.2)
+  expect(grossComposition({}).parts).toEqual([])
+})

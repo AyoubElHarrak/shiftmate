@@ -14,16 +14,18 @@ import * as DocumentPicker from 'expo-document-picker'
 import { format, parseISO } from 'date-fns'
 import { AppContext } from '../context/AppContext'
 import { buildBackup, parseBackup } from '../utils/backup'
+import { useT } from '../i18n'
 
 export default function BackupSettings() {
   const styles = useStyles()
   const theme  = useTheme()
-  const { entries, jobs, settings, absences, payslips, restoreBackup } = useContext(AppContext)
+  const t = useT()
+  const { entries, jobs, settings, absences, payslips, planned, restoreBackup } = useContext(AppContext)
   const [pending, setPending] = useState(null) // copia leída, pendiente de confirmar
   const [snack, setSnack] = useState('')
 
   const exportBackup = async () => {
-    const json = buildBackup({ entries, jobs, settings, absences, payslips })
+    const json = buildBackup({ entries, jobs, settings, absences, payslips, planned })
     const name = `shiftmate-copia-${format(new Date(), 'yyyyMMdd-HHmm')}.json`
     try {
       if (Platform.OS === 'web') {
@@ -36,7 +38,7 @@ export default function BackupSettings() {
       await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: name })
     } catch (err) {
       console.warn('Error exportando copia', err)
-      setSnack('No se pudo exportar la copia')
+      setSnack(t('No se pudo exportar la copia'))
     }
   }
 
@@ -47,43 +49,43 @@ export default function BackupSettings() {
       const asset = res.assets[0]
       const text = asset.file ? await asset.file.text() : await new File(asset.uri).text()
       const parsed = parseBackup(text)
-      if (!parsed.ok) { setSnack(parsed.error); return }
+      if (!parsed.ok) { setSnack(t(parsed.error)); return }
       setPending(parsed.data)
     } catch (err) {
       console.warn('Error importando copia', err)
-      setSnack('No se pudo leer el archivo')
+      setSnack(t('No se pudo leer el archivo'))
     }
   }
 
   return (
     <View style={styles.section} testID="backup-settings">
-      <Text style={styles.title}>Copia de seguridad</Text>
+      <Text style={styles.title}>{t('Copia de seguridad')}</Text>
       <Text style={styles.hint}>
-        Tus datos solo están en este teléfono. Exporta una copia de vez en cuando y guárdala
-        (iCloud, Drive, correo…) para no perderlos si cambias de móvil.
+        {t('Tus datos solo están en este teléfono. Exporta una copia de vez en cuando y guárdala (iCloud, Drive, correo…) para no perderlos si cambias de móvil.')}
       </Text>
       <View style={styles.row}>
-        <Button mode="outlined" icon="export" onPress={exportBackup} style={styles.btn}>Exportar copia</Button>
-        <Button mode="outlined" icon="import" onPress={importBackup} style={styles.btn}>Importar copia</Button>
+        <Button mode="outlined" icon="export" onPress={exportBackup} style={styles.btn}>{t('Exportar copia')}</Button>
+        <Button mode="outlined" icon="import" onPress={importBackup} style={styles.btn}>{t('Importar copia')}</Button>
       </View>
 
       <Portal>
         <Dialog visible={!!pending} onDismiss={() => setPending(null)}>
-          <Dialog.Title>Importar copia</Dialog.Title>
+          <Dialog.Title>{t('Importar copia')}</Dialog.Title>
           <Dialog.Content>
             <Text testID="backup-confirm">
-              La copia{pending?.exportedAt ? ` del ${format(parseISO(pending.exportedAt), 'dd/MM/yyyy HH:mm')}` : ''} tiene{' '}
-              {pending?.entries.length} turnos y {pending?.jobs.length} perfiles. Sustituirá los datos actuales
-              ({entries.length} turnos y {jobs.length} perfiles). Esto no se puede deshacer.
+              {pending && t('La copia{date} tiene {shifts} turnos y {jobs} perfiles. Sustituirá los datos actuales ({curShifts} turnos y {curJobs} perfiles). Esto no se puede deshacer.', {
+                date: pending.exportedAt ? t(' del {d}', { d: format(parseISO(pending.exportedAt), 'dd/MM/yyyy HH:mm') }) : '',
+                shifts: pending.entries.length, jobs: pending.jobs.length, curShifts: entries.length, curJobs: jobs.length
+              })}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setPending(null)}>Cancelar</Button>
+            <Button onPress={() => setPending(null)}>{t('Cancelar')}</Button>
             <Button textColor={theme.colors.error} onPress={() => {
               restoreBackup(pending)
-              setSnack(`Copia importada: ${pending.entries.length} turnos`)
+              setSnack(t('Copia importada: {n} turnos', { n: pending.entries.length }))
               setPending(null)
-            }}>Sustituir</Button>
+            }}>{t('Sustituir')}</Button>
           </Dialog.Actions>
         </Dialog>
         <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={3500}>{snack}</Snackbar>

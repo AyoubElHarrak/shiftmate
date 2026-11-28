@@ -61,7 +61,7 @@ export function renderReportPdf(r) {
   }
 
   // Tabla de turnos: la fecha y el trabajo a la izquierda, números a la derecha
-  heading('Turnos')
+  heading(r.labels.shifts)
   const cols = r.shifts.columns
   const nNum = 4 // Horas, Noct., Fest., Importe
   const widths = cols.length === 7 ? [24, 38, 28, 18, 18, 18, 38] : [30, 34, 24, 24, 24, 46]
@@ -79,7 +79,7 @@ export function renderReportPdf(r) {
   }
   if (!r.shifts.rows.length) {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10); color(C.muted)
-    text('No hay turnos este mes.', M, y + 3); y += 8
+    text(r.labels.noShifts, M, y + 3); y += 8
   } else {
     header()
     doc.setFontSize(9)
@@ -114,9 +114,9 @@ export function renderReportPdf(r) {
     })
     y += 4
   }
-  block('Nómina estimada', r.pay)
-  block('Nómina real', r.payslip)
-  block('Ausencias', r.absences)
+  block(r.labels.pay, r.pay)
+  block(r.labels.payslip, r.payslip)
+  block(r.labels.absences, r.absences)
 
   ensure(10)
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8); color(C.muted)

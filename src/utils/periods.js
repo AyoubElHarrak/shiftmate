@@ -14,6 +14,7 @@ import {
   format
 } from 'date-fns'
 import { shiftHours } from './shifts'
+import { dayInitial } from '../i18n'
 
 const startsWithin = (e, from, to) => {
   const d = parseISO(e.start)
@@ -25,8 +26,6 @@ export function entriesBetween(entries, from, to) {
   return (Array.isArray(entries) ? entries : []).filter(e => e?.start && startsWithin(e, from, to))
 }
 
-// Iniciales habituales en español (X = miércoles, para no repetir la M).
-const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 
 /** Barras de lunes a domingo con las horas de cada día. */
 export function weekBars(entries, weekStart) {
@@ -36,7 +35,7 @@ export function weekBars(entries, weekStart) {
     const hours = (entries || [])
       .filter(e => e?.start && isSameDay(parseISO(e.start), day))
       .reduce((s, e) => s + shiftHours(e), 0)
-    return { label: DAY_LABELS[i], hours }
+    return { label: dayInitial(i), hours }
   })
 }
 

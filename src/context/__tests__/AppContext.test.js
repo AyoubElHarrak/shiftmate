@@ -137,3 +137,26 @@ test('guarda y recupera las ausencias marcadas', async () => {
   await flush()
   expect(again.absences).toEqual({ '2025-08-05': 'vacation' })
 })
+
+test('turnos planificados: se guardan aparte, se confirman y el fichaje los sustituye', async () => {
+  const ctx = await renderProvider()
+  await flush()
+  await act(async () => {
+    ctx.addPlanned([
+      { start: '2026-12-01T07:00:00.000Z', end: '2026-12-01T15:00:00.000Z' },
+      { start: '2026-12-02T07:00:00.000Z', end: '2026-12-02T15:00:00.000Z' }
+    ])
+  })
+  expect(ctx.planned).toHaveLength(2)
+  expect(ctx.entries).toHaveLength(0)
+  expect(JSON.parse(await AsyncStorage.getItem('plannedShifts'))).toHaveLength(2)
+
+  await act(async () => { ctx.confirmPlanned(ctx.planned[0].id) })
+  expect(ctx.entries).toHaveLength(1)
+  expect(ctx.planned).toHaveLength(1)
+
+  // Un turno trabajado a la misma hora quita el planificado
+  await act(async () => { ctx.addEntry({ start: '2026-12-02T08:00:00.000Z', end: '2026-12-02T14:00:00.000Z' }) })
+  expect(ctx.planned).toHaveLength(0)
+  expect(ctx.entries).toHaveLength(2)
+})

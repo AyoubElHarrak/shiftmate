@@ -17,7 +17,6 @@ import {
   addDays,
   format
 } from 'date-fns'
-import { es } from 'date-fns/locale'
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 import { saveFileWeb } from '../utils/webFile'
@@ -25,28 +24,30 @@ import { saveFileWeb } from '../utils/webFile'
 import HoursBarChart from '../components/HoursBarChart'
 import { AppContext } from '../context/AppContext'
 import { generateCsv, generateYearCsv } from '../utils/export'
-import { calcPayroll, calcYear, goalProgress, NO_JOB } from '../utils/payroll'
+import { calcPayroll, calcYear, goalProgress, grossComposition, NO_JOB } from '../utils/payroll'
+import PayCompositionChart from '../components/PayCompositionChart'
 import { monthComparison, yearComparison } from '../utils/payslips'
 import { buildMonthReport } from '../utils/report'
 import { vacationBalance } from '../utils/absences'
 import { shareReportPdf } from '../utils/sharePdf'
+import { forecastPeriod } from '../utils/planned'
+import { hoursBank } from '../utils/hoursBank'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
 import ScreenHeader from '../components/ScreenHeader'
+import { t, useT, eur, hrs, dec, fmt, monthYear } from '../i18n'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 const ALL = 'todos'
-export const eur = n => `${(n || 0).toFixed(2).replace('.', ',')} €`
-const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
-export const hrs = n => `${(n || 0).toFixed(2).replace('.', ',')} h`
+export { eur, hrs }
 
 function Row({ label, value, strong, negative, muted }) {
   const styles = useStyles()
   return (
     <View style={styles.row}>
-      <Text style={[styles.rowLabel, strong && styles.strong, muted && styles.muted]}>{label}</Text>
+      <Text style={[styles.rowLabel, strong && styles.strong, muted && styles.muted]}>{t(label)}</Text>
       <Text style={[styles.rowValue, strong && styles.strong, negative && styles.negative, muted && styles.muted]}>
-        {negative && !/^0,00/.test(value) ? '−' : ''}{value}
+        {negative && !/^0[.,]00/.test(value) ? '−' : ''}{value}
       </Text>
     </View>
   )
@@ -56,9 +57,10 @@ export default function SummaryScreen() {
   const insets = useSafeAreaInsets()
   const theme  = useTheme()
   const styles = useStyles()
+  const t      = useT()
   const {
     entries = [], jobs = [], holidays = [], settings = {}, setMonthlyGoal,
-    payslips = {}, savePayslip, absences = {}
+    payslips = {}, savePayslip, absences = {}, planned = []
   } = useContext(AppContext)
 
   const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
@@ -80,14 +82,27 @@ export default function SummaryScreen() {
 
   const week  = useMemo(() => calcPayroll(weekEntries, jobs, holidays), [weekEntries, jobs, holidays])
   const month = useMemo(
-    () => calcPayroll(monthEntries, jobs, holidays, { includeMonthly: true }),
-    [monthEntries, jobs, holidays]
+    () => calcPayroll(monthEntries, jobs, holidays, { includeMonthly: true, month: monthStart }),
+    [monthEntries, jobs, holidays, monthStart]
   )
   const m = month.total
+  // Previsión del mes: lo trabajado más los turnos planificados
+  const forecast = useMemo(() => {
+    const plan = jobFilter === ALL ? planned : planned.filter(e => jobForShift(e, jobs)?.id === jobFilter)
+    return forecastPeriod(filtered, plan, jobs, holidays, monthStart, addMonths(monthStart, 1), { includeMonthly: true, month: monthStart })
+  }, [filtered, planned, jobs, holidays, monthStart, jobFilter])
   const goal = goalProgress(settings.monthlyGoal, m)
   const fmtGoal = (type, n) => (type === 'net' ? eur(n) : hrs(n))
   const yearData = useMemo(() => calcYear(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
   const y = yearData.total
+
+  // Jornada de contrato y bolsa de horas
+  const bank = useMemo(
+    () => hoursBank(entries, jobs, { monthStart, year: monthStart.getFullYear(), absences, holidays, onlyJobId: jobFilter === ALL ? null : jobFilter }),
+    [entries, jobs, monthStart, absences, holidays, jobFilter]
+  )
+  const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${hrs(Math.abs(n))}`
+  const diffText = n => (n > 0 ? t('Este mes: de más (complementarias)') : n < 0 ? t('Este mes: por debajo de tu jornada') : t('Este mes: justo tu jornada'))
 
   // Nómina real del mes frente a la estimada
   const monthKey = format(monthStart, 'yyyy-MM')
@@ -121,7 +136,7 @@ export default function SummaryScreen() {
     const gross = parseAmount(slipForm.gross)
     savePayslip(monthKey, slipForm.id, gross === null ? { net } : { net, gross })
     setSlipForm(null)
-    setSnack('Nómina guardada')
+    setSnack(t('Nómina guardada'))
   }
   const statusColor = st => (st === 'match' ? theme.colors.success : st === 'less' ? theme.colors.error : theme.colors.primary)
 
@@ -141,7 +156,7 @@ export default function SummaryScreen() {
       await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: name })
     } catch (err) {
       console.warn('Error exportando CSV', err)
-      setSnack('No se pudo exportar el CSV')
+      setSnack(t('No se pudo exportar el CSV'))
     }
   }
 
@@ -154,38 +169,38 @@ export default function SummaryScreen() {
       await shareReportPdf(report)
     } catch (err) {
       console.warn('Error creando el PDF', err)
-      setSnack('No se pudo crear el PDF')
+      setSnack(t('No se pudo crear el PDF'))
     }
   }
 
   const barColor = jobFilter === ALL ? undefined : jobColor(jobs, jobFilter)
 
-  const weekTitle = `${format(weekStart, 'd MMM', { locale: es })} – ${format(addDays(weekStart, 6), 'd MMM', { locale: es })}`
+  const weekTitle = `${fmt(weekStart, 'd MMM')} – ${fmt(addDays(weekStart, 6), 'd MMM')}`
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={styles.container}>
-      <ScreenHeader title="Resumen" subtitle="Horas y nómina estimada" />
+      <ScreenHeader title={t('Resumen')} subtitle={t('Horas y nómina estimada')} />
       {jobs.length > 1 && (
         <View style={styles.chips}>
-          {[{ id: ALL, name: 'Todos' }, ...jobs].map(j => (
+          {[{ id: ALL, name: t('Todos') }, ...jobs].map(j => (
             <Chip
               key={j.id}
               selected={jobFilter === j.id}
               showSelectedOverlay
               icon={j.id === ALL ? undefined : ({ size }) => <MaterialCommunityIcons name="circle" size={size - 6} color={jobColor(jobs, j.id)} />}
               onPress={() => setJobFilter(j.id)}
-              accessibilityLabel={`Filtrar: ${j.name || `Perfil ${j.id}`}`}
+              accessibilityLabel={t('Filtrar: {name}', { name: j.name || j.id })}
               style={styles.chip}
             >
-              {j.name || `Perfil ${j.id}`}
+              {j.name || `${t('Perfil')} ${j.id}`}
             </Chip>
           ))}
         </View>
       )}
 
       {/* Semana */}
-      <Text style={styles.section}>Semana</Text>
+      <Text style={styles.section}>{t('Semana')}</Text>
       <HoursBarChart
         testID="week-chart"
         title={weekTitle}
@@ -198,15 +213,15 @@ export default function SummaryScreen() {
         <View style={styles.kpis}>
           <View style={styles.kpi}>
             <Text style={styles.kpiValue}>{hrs(week.total.hours.total)}</Text>
-            <Text style={styles.kpiLabel}>Horas</Text>
+            <Text style={styles.kpiLabel}>{t('Horas')}</Text>
           </View>
           <View style={styles.kpi}>
             <Text style={styles.kpiValue}>{eur(week.total.gross)}</Text>
-            <Text style={styles.kpiLabel}>Bruto</Text>
+            <Text style={styles.kpiLabel}>{t('Bruto')}</Text>
           </View>
           <View style={styles.kpi}>
             <Text style={[styles.kpiValue, styles.kpiAccent]}>{eur(week.total.net)}</Text>
-            <Text style={styles.kpiLabel}>Neto estimado</Text>
+            <Text style={styles.kpiLabel}>{t('Neto estimado')}</Text>
           </View>
         </View>
         {week.total.hours.overtime > 0 && <Row label="Horas extra" value={hrs(week.total.hours.overtime)} muted />}
@@ -214,15 +229,15 @@ export default function SummaryScreen() {
 
       <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
         onPress={() => exportCsv(weekEntries, 'semana', weekStart)}>
-        Exportar CSV de la semana
+        {t('Exportar CSV de la semana')}
       </Button>
 
 
       {/* Mes */}
-      <Text style={styles.section}>Mes</Text>
+      <Text style={styles.section}>{t('Mes')}</Text>
       <HoursBarChart
         testID="month-chart"
-        title={capitalize(format(monthStart, 'MMMM yyyy', { locale: es }))}
+        title={monthYear(monthStart)}
         bars={monthBars(monthEntries, monthStart)}
         onPrev={() => setMonthStart(d => addMonths(d, -1))}
         onNext={() => setMonthStart(d => addMonths(d, 1))}
@@ -233,29 +248,43 @@ export default function SummaryScreen() {
         {goal ? (
           <>
             <View style={styles.row}>
-              <Text style={styles.strong}>Objetivo del mes</Text>
-              <Text style={styles.rowValue}>{fmtGoal(goal.type, goal.current)} de {fmtGoal(goal.type, goal.target)}</Text>
+              <Text style={styles.strong}>{t('Objetivo del mes')}</Text>
+              <Text style={styles.rowValue}>{t('{a} de {b}', { a: fmtGoal(goal.type, goal.current), b: fmtGoal(goal.type, goal.target) })}</Text>
             </View>
             <View style={styles.progress}>
               <ProgressBar progress={goal.ratio} color={goal.ratio >= 1 ? theme.colors.success : theme.colors.primary} style={styles.progressBar} />
             </View>
             <Text style={styles.hint}>
-              {goal.remaining > 0 ? `Faltan ${fmtGoal(goal.type, goal.remaining)} (${Math.round(goal.ratio * 100)} %)` : '¡Objetivo cumplido!'}
+              {goal.remaining > 0 ? t('Faltan {n} ({pct} %)', { n: fmtGoal(goal.type, goal.remaining), pct: Math.round(goal.ratio * 100) }) : t('¡Objetivo cumplido!')}
             </Text>
           </>
         ) : (
-          <Text style={styles.hint}>Sin objetivo mensual.</Text>
+          <Text style={styles.hint}>{t('Sin objetivo mensual.')}</Text>
         )}
         <Button compact mode="text" style={styles.goalBtn}
           onPress={() => setGoalForm({ type: settings.monthlyGoal?.type || 'hours', value: settings.monthlyGoal?.value ? String(settings.monthlyGoal.value) : '' })}>
-          {goal ? 'Cambiar objetivo' : 'Fijar objetivo'}
+          {goal ? t('Cambiar objetivo') : t('Fijar objetivo')}
         </Button>
       </View>
 
+      {forecast.plannedCount > 0 && (
+        <View style={styles.card} testID="month-forecast-card">
+          <Text style={styles.cardTitle}>{t('Previsión del mes')}</Text>
+          <Text style={styles.bigNet}>{eur(forecast.forecast.net)}</Text>
+          <Text style={styles.bigNetLabel}>{t('Neto si trabajas lo planificado')}</Text>
+          <Divider style={styles.innerDivider} />
+          <Row label="Trabajado hasta ahora" value={`${hrs(forecast.worked.hours.total)} · ${eur(forecast.worked.net)}`} muted />
+          <Row label={forecast.plannedCount === 1 ? t('Planificado (1 turno)') : t('Planificado ({n} turnos)', { n: forecast.plannedCount })}
+            value={`${hrs(forecast.plannedHours)} · ${eur(forecast.forecast.net - forecast.worked.net)}`} muted />
+          <Row label="Bruto previsto" value={eur(forecast.forecast.gross)} />
+          <Row label="Horas previstas" value={hrs(forecast.forecast.hours.total)} strong />
+        </View>
+      )}
+
       <View style={styles.card} testID="month-payroll">
-        <Text style={styles.cardTitle}>Nómina estimada</Text>
+        <Text style={styles.cardTitle}>{t('Nómina estimada')}</Text>
         <Text style={styles.bigNet}>{eur(m.net)}</Text>
-        <Text style={styles.bigNetLabel}>Neto estimado del mes</Text>
+        <Text style={styles.bigNetLabel}>{t('Neto estimado del mes')}</Text>
         <Divider style={styles.innerDivider} />
         <Row label="Horas normales" value={hrs(m.hours.normal)} muted />
         <Row label="Horas nocturnas" value={hrs(m.hours.night)} muted />
@@ -268,6 +297,7 @@ export default function SummaryScreen() {
         <Row label="Plus festivos" value={eur(m.pay.holiday)} />
         {m.pay.overtime > 0 && <Row label="Plus horas extra" value={eur(m.pay.overtime)} />}
         {m.extras > 0 && <Row label="Conceptos extra" value={eur(m.extras)} />}
+        {m.extraPay > 0 && <Row label="Pagas extra" value={eur(m.extraPay)} />}
         <Row label="Bruto" value={eur(m.gross)} strong />
         <Divider style={styles.innerDivider} />
         <Row label="IRPF" value={eur(m.deductions.irpf)} negative />
@@ -282,24 +312,41 @@ export default function SummaryScreen() {
             <Divider style={styles.innerDivider} />
             {month.byJob.map(r => (
               <Row key={r.job?.id || 'none'} muted
-                label={`${r.job?.name || 'Sin perfil'} · ${hrs(r.hours.total)}`}
-                value={`${eur(r.net)} neto`} />
+                label={`${r.job?.name || t('Sin perfil')} · ${hrs(r.hours.total)}`}
+                value={t('{n} neto', { n: eur(r.net) })} />
             ))}
           </>
         )}
         {jobs.length === 0 && (
-          <Text style={styles.hint}>Crea un perfil en Configurar para calcular importes.</Text>
+          <Text style={styles.hint}>{t('Crea un perfil en la pestaña Perfil para calcular importes.')}</Text>
         )}
       </View>
 
+      {bank.length > 0 && (
+        <View style={styles.card} testID="hours-bank">
+          <Text style={styles.cardTitle}>{t('Jornada y bolsa de horas')}</Text>
+          {bank.map((b, i) => (
+            <View key={b.job.id} style={i > 0 && styles.slipSeparator}>
+              {bank.length > 1 && <Text style={styles.slipJob}>{b.job.name} · {t('{n}/semana', { n: hrs(b.job.contractHours) })}</Text>}
+              <Row label="Trabajadas / de contrato" value={`${hrs(b.month.worked)} / ${hrs(b.month.expected)}`} muted />
+              <Row label={diffText(b.month.diff)} value={signed(b.month.diff)} />
+              <Row label={t('Bolsa de horas {year}', { year: monthStart.getFullYear() })} value={signed(b.year.diff)} strong />
+            </View>
+          ))}
+          <Text style={styles.hint}>
+            {t('Tu jornada se reparte de lunes a viernes; no cuentan festivos, vacaciones, bajas ni días libres. La bolsa suma la diferencia desde tu primer turno del año.')}
+          </Text>
+        </View>
+      )}
+
       <View style={styles.card} testID="month-payslip">
-        <Text style={styles.cardTitle}>Nómina real</Text>
-        <Text style={styles.hintTop}>Apunta lo que te pagaron este mes para compararlo con la estimación.</Text>
+        <Text style={styles.cardTitle}>{t('Nómina real')}</Text>
+        <Text style={styles.hintTop}>{t('Apunta lo que te pagaron este mes para compararlo con la estimación.')}</Text>
         {slipRows.map((r, i) => {
           const c = r.comparison
           return (
             <View key={r.id} style={i > 0 && styles.slipSeparator}>
-              {showJobNames && <Text style={styles.slipJob}>{r.job?.name || 'Sin perfil'}</Text>}
+              {showJobNames && <Text style={styles.slipJob}>{r.job?.name || t('Sin perfil')}</Text>}
               <Row label="Neto estimado" value={eur(r.estimated.net)} muted />
               {r.real && <Row label="Neto cobrado" value={eur(r.real.net)} strong />}
               {r.real?.gross != null && <Row label="Bruto estimado / cobrado" value={`${eur(r.estimated.gross)} / ${eur(r.real.gross)}`} muted />}
@@ -309,25 +356,25 @@ export default function SummaryScreen() {
                     name={c.status === 'match' ? 'check-circle-outline' : 'alert-circle-outline'} />
                   <Text style={[styles.slipStatusText, { color: statusColor(c.status) }]} testID="payslip-status">
                     {c.status === 'match'
-                      ? 'Coincide con lo estimado'
-                      : `Has cobrado ${eur(Math.abs(c.net.diff))} ${c.status === 'less' ? 'menos' : 'más'} de lo estimado`}
+                      ? t('Coincide con lo estimado')
+                      : t(c.status === 'less' ? 'Has cobrado {n} menos de lo estimado' : 'Has cobrado {n} más de lo estimado', { n: eur(Math.abs(c.net.diff)) })}
                   </Text>
                 </View>
               )}
               {c?.cause && (
                 <Text style={styles.hint}>
                   {c.cause === 'deductions'
-                    ? 'El bruto coincide: la diferencia está en las deducciones. Revisa el IRPF y la Seguridad Social en Configurar.'
-                    : 'El bruto no coincide: revisa las horas, los pluses y los conceptos extra del perfil.'}
+                    ? t('El bruto coincide: la diferencia está en las deducciones. Revisa el IRPF y la Seguridad Social en Perfil.')
+                    : t('El bruto no coincide: revisa las horas, los pluses y los conceptos extra del perfil.')}
                 </Text>
               )}
               {c && c.status !== 'match' && !c.cause && (
-                <Text style={styles.hint}>Apunta también el bruto de la nómina para saber de dónde viene la diferencia.</Text>
+                <Text style={styles.hint}>{t('Apunta también el bruto de la nómina para saber de dónde viene la diferencia.')}</Text>
               )}
               <Button compact mode="text" icon={r.real ? 'pencil-outline' : 'plus'} style={styles.goalBtn}
-                accessibilityLabel={r.real ? 'Editar nómina real' : 'Apuntar lo cobrado'}
+                accessibilityLabel={r.real ? t('Editar nómina real') : t('Apuntar lo cobrado')}
                 onPress={() => openSlip(r)}>
-                {r.real ? 'Editar' : 'Apuntar lo cobrado'}
+                {r.real ? t('Editar') : t('Apuntar lo cobrado')}
               </Button>
             </View>
           )
@@ -337,29 +384,51 @@ export default function SummaryScreen() {
       <View style={styles.exportRow}>
         <Button mode="contained-tonal" icon="file-pdf-box" style={[styles.exportBtn, styles.exportHalf, styles.exportGap]}
           onPress={exportPdf}>
-          PDF del mes
+          {t('PDF del mes')}
         </Button>
         <Button mode="outlined" icon="file-delimited" style={[styles.exportBtn, styles.exportHalf]}
           onPress={() => exportCsv(monthEntries, 'mes', monthStart)}>
-          CSV del mes
+          {t('CSV del mes')}
         </Button>
       </View>
 
 
       {/* Año */}
-      <Text style={styles.section}>Año</Text>
+      <Text style={styles.section}>{t('Año')}</Text>
       <HoursBarChart
         testID="year-chart"
-        title={`Año ${year}`}
+        title={t('Horas por mes · {year}', { year })}
         bars={yearData.months}
         onPrev={() => setYear(v => v - 1)}
         onNext={() => setYear(v => v + 1)}
         color={barColor}
       />
+      <HoursBarChart
+        testID="year-net-chart"
+        title={t('Neto por mes · {year}', { year })}
+        bars={yearData.months}
+        valueKey="net"
+        format={n => (n >= 1000 ? `${dec(n / 1000, 1)}k` : String(Math.round(n)))}
+        onPrev={() => setYear(v => v - 1)}
+        onNext={() => setYear(v => v + 1)}
+        color={barColor}
+      />
+      <PayCompositionChart
+        testID="year-composition"
+        title={t('De dónde sale tu bruto · {year}', { year })}
+        composition={grossComposition(y)}
+        money={eur}
+        labels={{
+          plusShare: t('del bruto viene de los pluses (nocturnidad, festivos y horas extra)'),
+          base: t('Salario base'), night: t('Plus nocturnidad'), holiday: t('Plus festivos'),
+          overtime: t('Horas extra'), extras: t('Conceptos extra'), extraPay: t('Pagas extra')
+        }}
+      />
       <View style={styles.card} testID="year-totals">
         <Row label="Horas" value={hrs(y.hours.total)} />
         <Row label="Nocturnas / festivas" value={`${hrs(y.hours.night)} / ${hrs(y.hours.holiday)}`} muted />
         {y.hours.overtime > 0 && <Row label="Horas extra" value={hrs(y.hours.overtime)} muted />}
+        {y.extraPay > 0 && <Row label="Pagas extra incluidas" value={eur(y.extraPay)} muted />}
         <Row label="Bruto" value={eur(y.gross)} />
         <Row label="IRPF retenido" value={eur(y.deductions.irpf)} negative />
         <Row label="Seguridad Social" value={eur(y.deductions.ss)} negative />
@@ -369,7 +438,7 @@ export default function SummaryScreen() {
         {yearSlips.months > 0 && (
           <>
             <Divider style={styles.innerDivider} />
-            <Row label={`Cobrado según nóminas (${yearSlips.months} ${yearSlips.months === 1 ? 'mes' : 'meses'})`} value={eur(yearSlips.real)} />
+            <Row label={yearSlips.months === 1 ? t('Cobrado según nóminas (1 mes)') : t('Cobrado según nóminas ({n} meses)', { n: yearSlips.months })} value={eur(yearSlips.real)} />
             <Row label="Estimado en esos meses" value={eur(yearSlips.estimated)} muted />
             <Row label="Diferencia" strong
               value={`${yearSlips.diff > 0 ? '+' : yearSlips.diff < 0 ? '−' : ''}${eur(Math.abs(yearSlips.diff))}`} />
@@ -379,23 +448,23 @@ export default function SummaryScreen() {
 
       <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
         onPress={() => exportCsv(filtered, 'año', new Date(year, 0, 1))}>
-        Exportar CSV del año
+        {t('Exportar CSV del año')}
       </Button>
     </ScrollView>
     <Portal>
       <Dialog visible={!!goalForm} onDismiss={() => setGoalForm(null)}>
-        <Dialog.Title>Objetivo mensual</Dialog.Title>
+        <Dialog.Title>{t('Objetivo mensual')}</Dialog.Title>
         <Dialog.Content>
           <SegmentedButtons
             value={goalForm?.type || 'hours'}
             onValueChange={type => setGoalForm(g => ({ ...g, type }))}
-            buttons={[{ value: 'hours', label: 'Horas' }, { value: 'net', label: 'Neto (€)' }]}
+            buttons={[{ value: 'hours', label: t('Horas') }, { value: 'net', label: t('Neto (€)') }]}
             style={styles.segmented}
           />
           <TextInput
             mode="outlined"
-            label={goalForm?.type === 'net' ? 'Neto al mes (€)' : 'Horas al mes'}
-            accessibilityLabel="Valor del objetivo"
+            label={goalForm?.type === 'net' ? t('Neto al mes (€)') : t('Horas al mes')}
+            accessibilityLabel={t('Valor del objetivo')}
             keyboardType="numeric"
             value={goalForm?.value || ''}
             onChangeText={t => setGoalForm(g => ({ ...g, value: t.replace(',', '.').replace(/[^0-9.]/g, '') }))}
@@ -403,24 +472,24 @@ export default function SummaryScreen() {
         </Dialog.Content>
         <Dialog.Actions>
           {!!settings.monthlyGoal && (
-            <Button onPress={() => { setMonthlyGoal(null); setGoalForm(null) }}>Quitar</Button>
+            <Button onPress={() => { setMonthlyGoal(null); setGoalForm(null) }}>{t('Quitar')}</Button>
           )}
-          <Button onPress={() => setGoalForm(null)}>Cancelar</Button>
+          <Button onPress={() => setGoalForm(null)}>{t('Cancelar')}</Button>
           <Button onPress={() => {
             const value = parseFloat(goalForm.value)
             setMonthlyGoal(value > 0 ? { type: goalForm.type, value } : null)
             setGoalForm(null)
-          }}>Guardar</Button>
+          }}>{t('Guardar')}</Button>
         </Dialog.Actions>
       </Dialog>
       <Dialog visible={!!slipForm} onDismiss={() => setSlipForm(null)}>
-        <Dialog.Title>Nómina de {capitalize(format(monthStart, 'MMMM', { locale: es }))}</Dialog.Title>
+        <Dialog.Title>{t('Nómina de {month}', { month: fmt(monthStart, 'LLLL') })}</Dialog.Title>
         <Dialog.Content>
           {!!slipForm?.name && showJobNames && <Text style={styles.slipJob}>{slipForm.name}</Text>}
           <TextInput
             mode="outlined"
-            label="Neto cobrado (€)"
-            accessibilityLabel="Neto cobrado"
+            label={t('Neto cobrado (€)')}
+            accessibilityLabel={t('Neto cobrado')}
             keyboardType="decimal-pad"
             value={slipForm?.net || ''}
             onChangeText={t => setSlipForm(f => ({ ...f, net: t.replace(/[^0-9.,]/g, '') }))}
@@ -428,23 +497,23 @@ export default function SummaryScreen() {
           />
           <TextInput
             mode="outlined"
-            label="Bruto de la nómina (€, opcional)"
-            accessibilityLabel="Bruto de la nómina"
+            label={t('Bruto de la nómina (€, opcional)')}
+            accessibilityLabel={t('Bruto de la nómina')}
             keyboardType="decimal-pad"
             value={slipForm?.gross || ''}
             onChangeText={t => setSlipForm(f => ({ ...f, gross: t.replace(/[^0-9.,]/g, '') }))}
           />
-          <Text style={styles.hint}>El neto es lo que te ingresaron; el bruto aparece en la nómina como «Total devengado».</Text>
+          <Text style={styles.hint}>{t('El neto es lo que te ingresaron; el bruto aparece en la nómina como «Total devengado».')}</Text>
         </Dialog.Content>
         <Dialog.Actions>
           {slipForm?.exists && (
             <Button textColor={theme.colors.error} onPress={() => {
               savePayslip(monthKey, slipForm.id, null)
               setSlipForm(null)
-            }}>Quitar</Button>
+            }}>{t('Quitar')}</Button>
           )}
-          <Button onPress={() => setSlipForm(null)}>Cancelar</Button>
-          <Button disabled={parseAmount(slipForm?.net) === null} onPress={saveSlip}>Guardar</Button>
+          <Button onPress={() => setSlipForm(null)}>{t('Cancelar')}</Button>
+          <Button disabled={parseAmount(slipForm?.net) === null} onPress={saveSlip}>{t('Guardar')}</Button>
         </Dialog.Actions>
       </Dialog>
     </Portal>
