@@ -127,3 +127,13 @@ test('calcYear: meses con sus importes fijos y total del año', () => {
   expect(y.total.hours.total).toBe(20)
   expect(y.total.net).toBe(y.months.reduce((s, m) => s + m.net, 0))
 })
+
+test('goalProgress', () => {
+  const { goalProgress } = require('../payroll')
+  const total = { net: 750, hours: { total: 60 } }
+  expect(goalProgress({ type: 'hours', value: 120 }, total)).toEqual({ type: 'hours', current: 60, target: 120, ratio: 0.5, remaining: 60 })
+  expect(goalProgress({ type: 'net', value: '1000' }, total)).toMatchObject({ current: 750, ratio: 0.75, remaining: 250 })
+  expect(goalProgress({ type: 'net', value: 500 }, total)).toMatchObject({ ratio: 1, remaining: 0 })
+  expect(goalProgress(null, total)).toBeNull()
+  expect(goalProgress({ type: 'hours', value: 0 }, total)).toBeNull()
+})

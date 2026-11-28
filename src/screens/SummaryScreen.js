@@ -5,7 +5,7 @@
 
 import React, { useContext, useState, useMemo } from 'react'
 import { View, StyleSheet, ScrollView, Platform } from 'react-native'
-import { Text, Button, Chip, Divider, Snackbar } from 'react-native-paper'
+import { Text, Button, Chip, Divider, Snackbar, ProgressBar, Dialog, Portal, SegmentedButtons, TextInput } from 'react-native-paper'
 import {
   startOfMonth,
   startOfWeek,
@@ -21,7 +21,7 @@ import * as Sharing from 'expo-sharing'
 import HoursBarChart from '../components/HoursBarChart'
 import { AppContext } from '../context/AppContext'
 import { generateCsv } from '../utils/export'
-import { calcPayroll, calcYear } from '../utils/payroll'
+import { calcPayroll, calcYear, goalProgress } from '../utils/payroll'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
 
@@ -42,13 +42,14 @@ function Row({ label, value, strong, negative, muted }) {
 }
 
 export default function SummaryScreen() {
-  const { entries = [], jobs = [], holidays = [] } = useContext(AppContext)
+  const { entries = [], jobs = [], holidays = [], settings = {}, setMonthlyGoal } = useContext(AppContext)
 
   const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()))
   const [jobFilter, setJobFilter]   = useState(ALL)
   const [snack, setSnack]           = useState('')
   const [year, setYear]             = useState(() => new Date().getFullYear())
+  const [goalForm, setGoalForm]     = useState(null) // { type, value } mientras se edita
 
   // Turnos del perfil elegido (los turnos sin perfil cuentan como el primero)
   const filtered = useMemo(
@@ -65,6 +66,8 @@ export default function SummaryScreen() {
     [monthEntries, jobs, holidays]
   )
   const m = month.total
+  const goal = goalProgress(settings.monthlyGoal, m)
+  const fmtGoal = (type, n) => (type === 'net' ? eur(n) : hrs(n))
   const yearData = useMemo(() => calcYear(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
   const y = yearData.total
 
@@ -142,6 +145,29 @@ export default function SummaryScreen() {
         onNext={() => setMonthStart(d => addMonths(d, 1))}
       />
 
+      <View style={styles.card} testID="month-goal">
+        {goal ? (
+          <>
+            <View style={styles.row}>
+              <Text style={styles.strong}>Objetivo del mes</Text>
+              <Text>{fmtGoal(goal.type, goal.current)} de {fmtGoal(goal.type, goal.target)}</Text>
+            </View>
+            <View style={styles.progress}>
+              <ProgressBar progress={goal.ratio} color={goal.ratio >= 1 ? '#16A34A' : '#3B82F6'} style={styles.progressBar} />
+            </View>
+            <Text style={styles.hint}>
+              {goal.remaining > 0 ? `Faltan ${fmtGoal(goal.type, goal.remaining)} (${Math.round(goal.ratio * 100)} %)` : '¡Objetivo cumplido!'}
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.hint}>Sin objetivo mensual.</Text>
+        )}
+        <Button compact mode="text" style={styles.goalBtn}
+          onPress={() => setGoalForm({ type: settings.monthlyGoal?.type || 'hours', value: settings.monthlyGoal?.value ? String(settings.monthlyGoal.value) : '' })}>
+          {goal ? 'Cambiar objetivo' : 'Fijar objetivo'}
+        </Button>
+      </View>
+
       <View style={styles.card} testID="month-payroll">
         <Text style={styles.cardTitle}>Nómina estimada</Text>
         <Row label="Horas normales" value={hrs(m.hours.normal)} muted />
@@ -206,6 +232,38 @@ export default function SummaryScreen() {
         <Row label="Neto estimado" value={eur(y.net)} strong />
       </View>
     </ScrollView>
+    <Portal>
+      <Dialog visible={!!goalForm} onDismiss={() => setGoalForm(null)}>
+        <Dialog.Title>Objetivo mensual</Dialog.Title>
+        <Dialog.Content>
+          <SegmentedButtons
+            value={goalForm?.type || 'hours'}
+            onValueChange={type => setGoalForm(g => ({ ...g, type }))}
+            buttons={[{ value: 'hours', label: 'Horas' }, { value: 'net', label: 'Neto (€)' }]}
+            style={styles.segmented}
+          />
+          <TextInput
+            mode="outlined"
+            label={goalForm?.type === 'net' ? 'Neto al mes (€)' : 'Horas al mes'}
+            accessibilityLabel="Valor del objetivo"
+            keyboardType="numeric"
+            value={goalForm?.value || ''}
+            onChangeText={t => setGoalForm(g => ({ ...g, value: t.replace(',', '.').replace(/[^0-9.]/g, '') }))}
+          />
+        </Dialog.Content>
+        <Dialog.Actions>
+          {!!settings.monthlyGoal && (
+            <Button onPress={() => { setMonthlyGoal(null); setGoalForm(null) }}>Quitar</Button>
+          )}
+          <Button onPress={() => setGoalForm(null)}>Cancelar</Button>
+          <Button onPress={() => {
+            const value = parseFloat(goalForm.value)
+            setMonthlyGoal(value > 0 ? { type: goalForm.type, value } : null)
+            setGoalForm(null)
+          }}>Guardar</Button>
+        </Dialog.Actions>
+      </Dialog>
+    </Portal>
     <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={3000}>{snack}</Snackbar>
     </View>
   )
@@ -227,5 +285,9 @@ const styles = StyleSheet.create({
   innerDivider: { marginVertical: 6 },
   divider:      { marginVertical: 12 },
   exportBtn:    { marginBottom: 8 },
-  hint:         { marginTop: 8, color: '#6B7280', fontSize: 13 }
+  hint:         { marginTop: 8, color: '#6B7280', fontSize: 13 },
+  progress:     { height: 8, borderRadius: 4, marginTop: 8, overflow: 'hidden' },
+  progressBar:  { height: 8 },
+  goalBtn:      { alignSelf: 'flex-end' },
+  segmented:    { marginBottom: 12 }
 })

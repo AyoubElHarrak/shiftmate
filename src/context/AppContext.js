@@ -112,6 +112,7 @@ export function AppProvider({ children }) {
   const holidays = useMemo(() => holidayList.map(h => h.date), [holidayList])
 
   const setRegion = region => setSettings(s => ({ ...s, region }))
+  const setMonthlyGoal = monthlyGoal => setSettings(s => ({ ...s, monthlyGoal }))
   const addCustomHoliday = h => setSettings(s => ({
     ...s,
     customHolidays: [...s.customHolidays.filter(x => x.date !== h.date), h]
@@ -154,6 +155,7 @@ export function AppProvider({ children }) {
       holidayList,
       settings,
       setRegion,
+      setMonthlyGoal,
       addCustomHoliday,
       removeCustomHoliday,
       activeShift,

@@ -162,3 +162,22 @@ export function calcYear(entries, jobs = [], holidays = [], year) {
     }
   }
 }
+
+/**
+ * Progreso hacia el objetivo mensual.
+ * @param {{ type: 'hours'|'net', value: number }|null} goal
+ * @param {object} monthTotal total de calcPayroll del mes
+ * @returns {null | { current, target, ratio, remaining, type }}
+ */
+export function goalProgress(goal, monthTotal) {
+  const target = num(goal?.value)
+  if (!goal || !target || target <= 0) return null
+  const current = goal.type === 'net' ? (monthTotal?.net || 0) : (monthTotal?.hours?.total || 0)
+  return {
+    type: goal.type === 'net' ? 'net' : 'hours',
+    current: round2(current),
+    target,
+    ratio: Math.min(1, Math.max(0, current / target)),
+    remaining: round2(Math.max(0, target - current))
+  }
+}
