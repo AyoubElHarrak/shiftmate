@@ -33,6 +33,7 @@ export const CONVENIOS = [
     status: 'oficial',
     source: 'Real Decreto 126/2026 (BOE): 1.221 € al mes en 14 pagas',
     sourceUrl: 'https://www.boe.es/eli/es/rd/2026/02/18/126/con',
+    keywords: 'smi minimo minima general cualquiera',
     notes: 'Precio por hora calculado con 1.826 horas al año (40 h a la semana). El SMI no fija pluses: los de nocturnidad y festivos los pone tu convenio.',
     values: {
       hourlyRate: 8.02,
@@ -51,6 +52,7 @@ export const CONVENIOS = [
     status: 'revisar',
     source: 'Convenio colectivo estatal de empresas de seguridad 2026-2030 (cifras de un resumen publicado, pendientes de comprobar en el BOE)',
     sourceUrl: 'https://turnozo.com/es/blog/convenio-seguridad-privada',
+    keywords: 'vigilante seguridad guarda escolta vigilancia',
     notes: 'Salario base 1.161,28 € + peligrosidad 24,08 € al mes, con 1.782 horas al año. Tres pagas extra (marzo, julio y Navidad). Transporte y vestuario como conceptos que no tributan.',
     values: {
       hourlyRate: 7.98,
@@ -67,25 +69,42 @@ export const CONVENIOS = [
     }
   },
   ...[
-    ['hosteleria', 'Hostelería', 'Hostelería'],
-    ['comercio', 'Comercio', 'Comercio'],
-    ['limpieza', 'Limpieza de edificios y locales', 'Limpieza'],
-    ['sanidad-privada', 'Sanidad privada', 'Sanidad'],
-    ['dependencia', 'Atención a la dependencia (residencias, ayuda a domicilio)', 'Dependencia'],
-    ['contact-center', 'Contact center (teleoperación)', 'Contact center']
-  ].map(([id, name, sector]) => ({
+    ['hosteleria', 'Hostelería', 'Hostelería', 'camarero camarera cocinero cocina bar restaurante hotel cafeteria hospitality'],
+    ['comercio', 'Comercio', 'Comercio', 'tienda dependiente dependienta cajero cajera supermercado retail'],
+    ['limpieza', 'Limpieza de edificios y locales', 'Limpieza', 'limpiador limpiadora cleaning'],
+    ['sanidad-privada', 'Sanidad privada', 'Sanidad', 'enfermero enfermera hospital clinica auxiliar tcae medico healthcare'],
+    ['dependencia', 'Atención a la dependencia (residencias, ayuda a domicilio)', 'Dependencia', 'gerocultor gerocultora residencia mayores cuidador cuidadora sad'],
+    ['contact-center', 'Contact center (teleoperación)', 'Contact center', 'teleoperador teleoperadora call center telemarketing atencion al cliente']
+  ].map(([id, name, sector, keywords]) => ({
     id,
     name,
     sector,
     scope: 'Provincial o de empresa',
     year: null,
     status: 'plantilla',
+    keywords,
     source: 'El sueldo y los pluses cambian según la provincia o la empresa: cópialos de tu nómina o búscalo en REGCON.',
     sourceUrl: REGCON_URL,
     notes: '',
     values: { contractHours: 40, extraPaysCount: 2, extraPaysMode: 'months' }
   }))
 ]
+
+// Minúsculas y sin tildes, para buscar «hostelería» escribiendo «hosteleria»
+export const normalize = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+
+/**
+ * Convenios que contienen todas las palabras buscadas en su nombre, sector o
+ * palabras clave (en español y en el idioma de la app, con `translate`).
+ */
+export function searchConvenios(query, translate = s => s, list = CONVENIOS) {
+  const words = normalize(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return list
+  return list.filter(c => {
+    const hay = normalize([c.name, c.sector, c.keywords, translate(c.name), translate(c.sector)].join(' '))
+    return words.every(w => hay.includes(w))
+  })
+}
 
 export const findConvenio = id => CONVENIOS.find(c => c.id === id)
 

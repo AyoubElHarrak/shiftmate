@@ -419,4 +419,6 @@ export default {
   "Turnos de la semana copiados: pégalos donde quieras": "Week shifts copied: paste them wherever you like",
   "No se pudo compartir": "Could not share",
   "Compartir los turnos de la semana": "Share this week’s shifts",
+  "Busca tu sector o profesión": "Search your sector or job",
+  "No hay ningún convenio con «{q}». Elige «Salario mínimo» o configúralo después en Perfil.": "No agreement matches “{q}”. Choose “Minimum wage” or set it up later in Profile.",
 }

@@ -6,7 +6,7 @@
 // puede saltar y configurarlo más tarde.
 
 import React, { useContext, useState } from 'react'
-import { View, ScrollView } from 'react-native'
+import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, Text, useTheme } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -58,9 +58,7 @@ export default function OnboardingScreen({ navigation }) {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <Text style={styles.stepTitle} accessibilityRole="header">{t('¿Dónde trabajas?')}</Text>
       <Text style={styles.stepText}>{t('Elige tu convenio y rellenamos el sueldo y los pluses. Podrás cambiarlos cuando quieras en Perfil.')}</Text>
-      <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: 16 }}>
-        <ConvenioList onSelect={choose} showSources={false} />
-      </ScrollView>
+      <ConvenioList onSelect={choose} showSources={false} style={styles.list} />
       <Button style={styles.later} onPress={() => finish('Perfil')}>{t('Lo configuro después')}</Button>
     </View>
   )

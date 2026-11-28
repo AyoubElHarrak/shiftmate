@@ -257,15 +257,13 @@ export default function ProfileScreen() {
             <Portal>
               <Dialog visible={pickConvenio} onDismiss={() => setPickConvenio(false)} style={styles.dialog}>
                 <Dialog.Title>{t('Elige tu convenio')}</Dialog.Title>
-                <Dialog.ScrollArea style={styles.dialogScroll}>
-                  <ScrollView>
-                    <ConvenioList onSelect={c => {
-                      setValues(formFromConvenio(c, values))
-                      setPickConvenio(false)
-                      setSnack(t('Datos de «{name}» puestos: revisa y guarda', { name: t(c.name) }))
-                    }} />
-                  </ScrollView>
-                </Dialog.ScrollArea>
+                <Dialog.Content style={styles.dialogScroll}>
+                  <ConvenioList onSelect={c => {
+                    setValues(formFromConvenio(c, values))
+                    setPickConvenio(false)
+                    setSnack(t('Datos de «{name}» puestos: revisa y guarda', { name: t(c.name) }))
+                  }} />
+                </Dialog.Content>
                 <Dialog.Actions>
                   <Button onPress={() => setPickConvenio(false)}>{t('Cancelar')}</Button>
                 </Dialog.Actions>
@@ -534,5 +532,5 @@ const useStyles = makeStyles(t => ({
   convenioTitle:   { fontFamily: font.semibold, fontSize:14, color: t.colors.onSurface, marginBottom:4 },
   sourceButton:    { alignSelf:'flex-start', marginLeft:-8 },
   dialog:          { maxHeight: '85%' },
-  dialogScroll:    { paddingHorizontal: 16, maxHeight: 480 }
+  dialogScroll:    { paddingHorizontal: 16, maxHeight: 480, paddingBottom: 0 }
 }))
