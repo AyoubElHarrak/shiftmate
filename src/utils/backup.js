@@ -8,11 +8,12 @@
 import { migrateEntries } from '../context/AppContext'
 import { sanitizeAbsences } from './absences'
 import { sanitizePayslips } from './payslips'
+import { sanitizePlanned } from './planned'
 
 export const BACKUP_APP = 'shiftmate'
 export const BACKUP_VERSION = 1
 
-export function buildBackup({ entries = [], jobs = [], settings = {}, absences = {}, payslips = {} }, now = new Date()) {
+export function buildBackup({ entries = [], jobs = [], settings = {}, absences = {}, payslips = {}, planned = [] }, now = new Date()) {
   return JSON.stringify({
     app: BACKUP_APP,
     version: BACKUP_VERSION,
@@ -21,7 +22,8 @@ export function buildBackup({ entries = [], jobs = [], settings = {}, absences =
     jobs,
     settings,
     absences,
-    payslips
+    payslips,
+    planned
   }, null, 2)
 }
 
@@ -62,5 +64,6 @@ export function parseBackup(text) {
   }
   const absences = sanitizeAbsences(raw.absences)
   const payslips = sanitizePayslips(raw.payslips)
-  return { ok: true, data: { entries, jobs, settings, absences, payslips, exportedAt: raw.exportedAt || null } }
+  const planned = migrateEntries(sanitizePlanned(raw.planned))
+  return { ok: true, data: { entries, jobs, settings, absences, payslips, planned, exportedAt: raw.exportedAt || null } }
 }

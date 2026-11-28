@@ -30,6 +30,7 @@ import { monthComparison, yearComparison } from '../utils/payslips'
 import { buildMonthReport } from '../utils/report'
 import { vacationBalance } from '../utils/absences'
 import { shareReportPdf } from '../utils/sharePdf'
+import { forecastPeriod } from '../utils/planned'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
 import ScreenHeader from '../components/ScreenHeader'
@@ -58,7 +59,7 @@ export default function SummaryScreen() {
   const styles = useStyles()
   const {
     entries = [], jobs = [], holidays = [], settings = {}, setMonthlyGoal,
-    payslips = {}, savePayslip, absences = {}
+    payslips = {}, savePayslip, absences = {}, planned = []
   } = useContext(AppContext)
 
   const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
@@ -84,6 +85,11 @@ export default function SummaryScreen() {
     [monthEntries, jobs, holidays]
   )
   const m = month.total
+  // Previsión del mes: lo trabajado más los turnos planificados
+  const forecast = useMemo(() => {
+    const plan = jobFilter === ALL ? planned : planned.filter(e => jobForShift(e, jobs)?.id === jobFilter)
+    return forecastPeriod(filtered, plan, jobs, holidays, monthStart, addMonths(monthStart, 1))
+  }, [filtered, planned, jobs, holidays, monthStart, jobFilter])
   const goal = goalProgress(settings.monthlyGoal, m)
   const fmtGoal = (type, n) => (type === 'net' ? eur(n) : hrs(n))
   const yearData = useMemo(() => calcYear(filtered, jobs, holidays, year), [filtered, jobs, holidays, year])
@@ -251,6 +257,20 @@ export default function SummaryScreen() {
           {goal ? 'Cambiar objetivo' : 'Fijar objetivo'}
         </Button>
       </View>
+
+      {forecast.plannedCount > 0 && (
+        <View style={styles.card} testID="month-forecast-card">
+          <Text style={styles.cardTitle}>Previsión del mes</Text>
+          <Text style={styles.bigNet}>{eur(forecast.forecast.net)}</Text>
+          <Text style={styles.bigNetLabel}>Neto si trabajas lo planificado</Text>
+          <Divider style={styles.innerDivider} />
+          <Row label="Trabajado hasta ahora" value={`${hrs(forecast.worked.hours.total)} · ${eur(forecast.worked.net)}`} muted />
+          <Row label={`Planificado (${forecast.plannedCount} ${forecast.plannedCount === 1 ? 'turno' : 'turnos'})`}
+            value={`${hrs(forecast.plannedHours)} · ${eur(forecast.forecast.net - forecast.worked.net)}`} muted />
+          <Row label="Bruto previsto" value={eur(forecast.forecast.gross)} />
+          <Row label="Horas previstas" value={hrs(forecast.forecast.hours.total)} strong />
+        </View>
+      )}
 
       <View style={styles.card} testID="month-payroll">
         <Text style={styles.cardTitle}>Nómina estimada</Text>

@@ -3,7 +3,8 @@
 // Calendario de turnos: cada día puede tener varios turnos, cada uno con su
 // perfil de trabajo. Se pueden añadir, editar y borrar. Los días también se
 // pueden marcar como vacaciones, baja o día libre, con el saldo de vacaciones
-// del año.
+// del año. Los turnos planificados (aún no trabajados) se ven con borde
+// discontinuo y se pueden confirmar cuando se hacen.
 
 import React, { useState, useEffect, useContext, useMemo } from 'react'
 import { View, ScrollView } from 'react-native'
@@ -40,7 +41,7 @@ import {
   frequentShifts
 } from '../utils/shifts'
 import { entriesBetween } from '../utils/periods'
-import { calcPayroll } from '../utils/payroll'
+import { forecastPeriod, pastPlanned } from '../utils/planned'
 import {
   ABSENCE_TYPES,
   ABSENCE_KEYS,
@@ -79,7 +80,8 @@ export default function CalendarScreen() {
   const styles = useStyles()
   const {
     entries, jobs, holidays = [], holidayList, addEntry, updateEntry, deleteEntry,
-    absences = {}, markAbsence, clearAbsence, settings = {}, setVacationConfig
+    absences = {}, markAbsence, clearAbsence, settings = {}, setVacationConfig,
+    planned = [], addPlanned, updatePlanned, deletePlanned, confirmPlanned
   } = useContext(AppContext)
   const route      = useRoute()
   const navigation = useNavigation()
@@ -88,10 +90,10 @@ export default function CalendarScreen() {
   const [snack, setSnack]             = useState('')
 
   // Formulario de turno (null = cerrado)
-  const [form, setForm]         = useState(null) // { id?, jobId, from, to }
+  const [form, setForm]         = useState(null) // { id?, kind: 'worked'|'planned', jobId, from, to }
   const [picker, setPicker]     = useState(null) // 'from' | 'to' | null
   const [formError, setFormError] = useState('')
-  const [toDelete, setToDelete] = useState(null)
+  const [toDelete, setToDelete] = useState(null) // { shift, planned }
   const [copied, setCopied]     = useState(null) // turno copiado para pegar en otro día
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()))
   const [absenceForm, setAbsenceForm] = useState(null) // { type, to }
@@ -105,14 +107,24 @@ export default function CalendarScreen() {
     }
   }, [route.params?.date])
 
-  const dayShifts = useMemo(() => shiftsOnDay(entries, selectedDay), [entries, selectedDay])
+  const dayShifts  = useMemo(() => shiftsOnDay(entries, selectedDay), [entries, selectedDay])
+  const dayPlanned = useMemo(() => shiftsOnDay(planned, selectedDay), [planned, selectedDay])
+  const today      = format(new Date(), 'yyyy-MM-dd')
+  const pending    = useMemo(() => pastPlanned(planned), [planned])
 
-  // Resumen del mes que se ve en el calendario
+  // Resumen del mes que se ve en el calendario (y previsión con lo planificado)
   const monthTotals = useMemo(() => {
-    const list = entriesBetween(entries, visibleMonth, addMonths(visibleMonth, 1))
-    const t = calcPayroll(list, jobs, holidays, { includeMonthly: true }).total
-    return { shifts: list.length, hours: t.hours.total, net: t.net }
-  }, [entries, jobs, holidays, visibleMonth])
+    const to = addMonths(visibleMonth, 1)
+    const f = forecastPeriod(entries, planned, jobs, holidays, visibleMonth, to)
+    return {
+      shifts: entriesBetween(entries, visibleMonth, to).length,
+      hours: f.worked.hours.total,
+      net: f.worked.net,
+      planned: f.plannedCount,
+      forecastNet: f.forecast.net,
+      forecastHours: f.forecast.hours.total
+    }
+  }, [entries, planned, jobs, holidays, visibleMonth])
 
   // Puntos: uno por perfil de trabajo con su color; rojo = festivo
   const marked = useMemo(() => {
@@ -125,12 +137,16 @@ export default function CalendarScreen() {
       const id = jobForShift(r, jobs)?.id
       add(format(parseISO(r.start), 'yyyy-MM-dd'), { key: `job-${id}`, color: jobColor(jobs, id), selectedDotColor: '#FFFFFF' })
     })
+    planned.forEach(r => {
+      const id = jobForShift(r, jobs)?.id
+      add(format(parseISO(r.start), 'yyyy-MM-dd'), { key: `plan-${id}`, color: `${jobColor(jobs, id)}66`, selectedDotColor: '#C7D2FE' })
+    })
     holidayList.forEach(h => add(h.date, { key: 'festivo', color: theme.colors.holiday, selectedDotColor: '#FFFFFF' }))
     Object.entries(absences).forEach(([day, type]) =>
       add(day, { key: 'ausencia', color: ABSENCE_TYPES[type].color, selectedDotColor: '#FFFFFF' }))
     m[selectedDay] = { dots: [], ...(m[selectedDay] || {}), selected: true, selectedColor: theme.colors.primary }
     return m
-  }, [entries, jobs, holidayList, absences, selectedDay, theme])
+  }, [entries, planned, jobs, holidayList, absences, selectedDay, theme])
 
   const calendarTheme = useMemo(() => ({
     calendarBackground:         theme.colors.surface,
@@ -190,15 +206,19 @@ export default function CalendarScreen() {
 
   const frequent = useMemo(() => frequentShifts(entries), [entries])
 
+  // Los días futuros se planifican; los de hoy o antes, se apuntan como trabajados
+  const defaultKind = selectedDay > today ? 'planned' : 'worked'
+
   const openNew = () => {
     setFormError('')
-    setForm({ jobId: lastJobId, from: null, to: null, note: '', breakMinutes: '' })
+    setForm({ kind: defaultKind, jobId: lastJobId, from: null, to: null, note: '', breakMinutes: '' })
   }
 
-  const openEdit = shift => {
+  const openEdit = (shift, isPlanned = false) => {
     setFormError('')
     setForm({
       id:    shift.id,
+      kind:  isPlanned ? 'planned' : 'worked',
       jobId: jobForShift(shift, jobs)?.id,
       from:  hmFromIso(shift.start),
       to:    hmFromIso(shift.end),
@@ -221,8 +241,10 @@ export default function CalendarScreen() {
       setFormError('El descanso tiene que ser un número entero de minutos.')
       return
     }
+    const isPlanned = form.kind === 'planned'
+    const source = isPlanned ? planned : entries
     const shift = {
-      ...(form.id ? entries.find(e => e.id === form.id) : {}),
+      ...(form.id ? source.find(e => e.id === form.id) : {}),
       ...buildShift(selectedDay, form.from, form.to),
       jobId: form.jobId || null,
       note:  form.note?.trim() || undefined,
@@ -232,15 +254,29 @@ export default function CalendarScreen() {
       setFormError('El descanso no puede durar más que el turno.')
       return
     }
-    const clash = findOverlap(shift, entries)
+    // Un planificado no puede chocar con nada; uno trabajado solo con otros
+    // trabajados (los planificados con los que se solapa se sustituyen)
+    const clash = findOverlap(shift, entries) || (isPlanned && findOverlap(shift, planned))
     if (clash) {
       setFormError(`Se solapa con el turno ${shiftLabel(clash)} del ${format(parseISO(clash.start), 'dd/MM')}.`)
       return
     }
-    if (form.id) updateEntry(shift)
+    if (isPlanned) {
+      if (form.id) updatePlanned(shift)
+      else addPlanned([shift])
+    } else if (form.id) updateEntry(shift)
     else addEntry(shift)
     setForm(null)
-    setSnack(form.id ? 'Turno actualizado' : 'Turno guardado')
+    setSnack(form.id ? 'Turno actualizado' : isPlanned ? 'Turno planificado' : 'Turno guardado')
+  }
+
+  const confirmOne = shift => {
+    const n = confirmPlanned(shift.id)
+    setSnack(n ? 'Turno confirmado como trabajado' : 'Ya había un fichaje a esa hora: se ha quitado el planificado')
+  }
+  const confirmPending = () => {
+    const n = confirmPlanned(pending.map(p => p.id))
+    setSnack(n === 1 ? '1 turno confirmado' : `${n} turnos confirmados`)
   }
 
   const copyShift = shift => {
@@ -251,22 +287,25 @@ export default function CalendarScreen() {
   const pasteShift = () => {
     const { id, start, end, ...rest } = copied
     const shift = { ...rest, ...buildShift(selectedDay, hmFromIso(start), hmFromIso(end)) }
-    const clash = findOverlap(shift, entries)
+    const asPlan = defaultKind === 'planned'
+    const clash = findOverlap(shift, entries) || (asPlan && findOverlap(shift, planned))
     if (clash) {
       setSnack(`No se puede pegar: se solapa con ${shiftLabel(clash)}`)
       return
     }
-    addEntry(shift)
-    setSnack('Turno pegado')
+    if (asPlan) addPlanned([shift])
+    else addEntry(shift)
+    setSnack(asPlan ? 'Turno pegado como planificado' : 'Turno pegado')
   }
 
   const confirmDelete = () => {
-    deleteEntry(toDelete.id)
+    if (toDelete.planned) deletePlanned(toDelete.shift.id)
+    else deleteEntry(toDelete.shift.id)
     setToDelete(null)
     setSnack('Turno eliminado')
   }
 
-  const totalDay = dayShifts.reduce((sum, s) => sum + shiftHours(s), 0)
+  const totalDay = [...dayShifts, ...dayPlanned].reduce((sum, s) => sum + shiftHours(s), 0)
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -292,7 +331,28 @@ export default function CalendarScreen() {
               <Text style={styles.heroCaption}>Neto estimado</Text>
             </View>
           </View>
+          {monthTotals.planned > 0 && (
+            <View style={styles.heroForecast} testID="month-forecast">
+              <MaterialCommunityIcons name="calendar-clock" size={16} color={theme.dark ? theme.colors.onPrimaryContainer : '#E0E7FF'} />
+              <Text style={styles.heroForecastText}>
+                Previsión: {num(monthTotals.forecastNet)} € · {num(monthTotals.forecastHours)} h con {monthTotals.planned} {monthTotals.planned === 1 ? 'turno planificado' : 'turnos planificados'}
+              </Text>
+            </View>
+          )}
         </View>
+
+        {pending.length > 0 && (
+          <View style={styles.pendingCard} testID="pending-planned">
+            <MaterialCommunityIcons name="calendar-check-outline" size={22} color={theme.colors.primary} />
+            <View style={styles.balanceBody}>
+              <Text style={styles.balanceTitle}>
+                {pending.length === 1 ? 'Un turno planificado ya ha pasado' : `${pending.length} turnos planificados ya han pasado`}
+              </Text>
+              <Text style={styles.balanceMeta}>Confírmalos si los trabajaste para que cuenten en la nómina.</Text>
+            </View>
+            <Button compact mode="contained-tonal" onPress={confirmPending}>Confirmar</Button>
+          </View>
+        )}
 
         <View style={styles.calendarCard}>
           <Calendar
@@ -313,6 +373,10 @@ export default function CalendarScreen() {
                 <Text style={styles.legendText}>{ABSENCE_TYPES[k].label}</Text>
               </View>
             ))}
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.legendPlanned]} />
+              <Text style={styles.legendText}>Planificado</Text>
+            </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: theme.colors.holiday }]} />
               <Text style={styles.legendText}>Festivo</Text>
@@ -343,7 +407,7 @@ export default function CalendarScreen() {
           <Text style={styles.dayTitle}>
             {capitalize(format(parseISO(selectedDay), "EEEE d 'de' MMMM", { locale: es }))}
           </Text>
-          {dayShifts.length > 0 && (
+          {(dayShifts.length > 0 || dayPlanned.length > 0) && (
             <View style={styles.pill}><Text style={styles.pillText}>{num(totalDay)} h</Text></View>
           )}
         </View>
@@ -362,7 +426,7 @@ export default function CalendarScreen() {
           </View>
         )}
 
-        {dayShifts.length === 0 && (
+        {dayShifts.length === 0 && dayPlanned.length === 0 && (
           <Text style={styles.empty}>No hay turnos este día.</Text>
         )}
 
@@ -383,7 +447,29 @@ export default function CalendarScreen() {
                 </View>
                 <IconButton icon="content-copy" size={20} iconColor={theme.colors.muted} accessibilityLabel="Copiar turno" onPress={() => copyShift(shift)} />
                 <IconButton icon="pencil-outline" size={20} iconColor={theme.colors.muted} accessibilityLabel="Editar turno" onPress={() => openEdit(shift)} />
-                <IconButton icon="trash-can-outline" size={20} iconColor={theme.colors.error} accessibilityLabel="Eliminar turno" onPress={() => setToDelete(shift)} />
+                <IconButton icon="trash-can-outline" size={20} iconColor={theme.colors.error} accessibilityLabel="Eliminar turno" onPress={() => setToDelete({ shift })} />
+              </View>
+            </TouchableRipple>
+          )
+        })}
+
+        {dayPlanned.map(shift => {
+          const job = jobForShift(shift, jobs)
+          return (
+            <TouchableRipple key={shift.id} testID="planned-item" style={[styles.shift, styles.plannedShift]} borderless
+              onPress={() => openEdit(shift, true)} accessibilityLabel={`Turno planificado ${shiftLabel(shift)}`}>
+              <View style={styles.shiftRow}>
+                <View style={[styles.shiftBar, styles.plannedBar, { borderColor: jobColor(jobs, job?.id) }]} />
+                <View style={styles.shiftBody}>
+                  <Text style={styles.shiftTime}>{shiftLabel(shift)}</Text>
+                  <Text style={styles.shiftMeta}>
+                    Planificado · {job?.name || 'Sin perfil'} · {num(shiftHours(shift))} h
+                  </Text>
+                  {!!shift.note && <Text style={styles.shiftNote} numberOfLines={2}>{shift.note}</Text>}
+                </View>
+                <IconButton icon="check-circle-outline" size={20} iconColor={theme.colors.success} accessibilityLabel="Confirmar turno trabajado" onPress={() => confirmOne(shift)} />
+                <IconButton icon="pencil-outline" size={20} iconColor={theme.colors.muted} accessibilityLabel="Editar turno planificado" onPress={() => openEdit(shift, true)} />
+                <IconButton icon="trash-can-outline" size={20} iconColor={theme.colors.error} accessibilityLabel="Eliminar turno planificado" onPress={() => setToDelete({ shift, planned: true })} />
               </View>
             </TouchableRipple>
           )
@@ -416,8 +502,21 @@ export default function CalendarScreen() {
       <Portal>
         {/* Formulario de turno */}
         <Dialog visible={!!form && !picker} onDismiss={() => setForm(null)}>
-          <Dialog.Title>{form?.id ? 'Editar turno' : 'Nuevo turno'}</Dialog.Title>
+          <Dialog.Title>
+            {form?.id ? (form.kind === 'planned' ? 'Editar turno planificado' : 'Editar turno') : 'Nuevo turno'}
+          </Dialog.Title>
           <Dialog.Content>
+            {!form?.id && (
+              <SegmentedButtons
+                value={form?.kind || 'worked'}
+                onValueChange={kind => setForm(f => ({ ...f, kind }))}
+                buttons={[
+                  { value: 'worked', label: 'Trabajado', icon: 'check' },
+                  { value: 'planned', label: 'Planificado', icon: 'calendar-clock' }
+                ]}
+                style={styles.segmented}
+              />
+            )}
             {!form?.id && frequent.length > 0 && (
               <>
                 <Text style={styles.fieldLabel}>Frecuentes</Text>
@@ -574,7 +673,7 @@ export default function CalendarScreen() {
         <Dialog visible={!!toDelete} onDismiss={() => setToDelete(null)}>
           <Dialog.Title>Eliminar turno</Dialog.Title>
           <Dialog.Content>
-            <Text>¿Eliminar el turno {toDelete && shiftLabel(toDelete)}?</Text>
+            <Text>¿Eliminar el turno {toDelete?.planned ? 'planificado ' : ''}{toDelete && shiftLabel(toDelete.shift)}?</Text>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setToDelete(null)}>Cancelar</Button>
@@ -616,11 +715,15 @@ const useStyles = makeStyles(t => ({
   heroValue:    { fontFamily: font.bold, fontSize: 24, color: t.dark ? t.colors.onPrimaryContainer : '#FFFFFF', fontVariant: ['tabular-nums'] },
   heroUnit:     { fontFamily: font.medium, fontSize: 15, color: t.dark ? t.colors.onPrimaryContainer : '#FFFFFF' },
   heroCaption:  { fontFamily: font.regular, fontSize: 12, color: t.dark ? t.colors.onPrimaryContainer : '#C7D2FE', marginTop: 2 },
+  heroForecast: { flexDirection: 'row', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.25)' },
+  heroForecastText: { fontFamily: font.medium, fontSize: 13, color: t.dark ? t.colors.onPrimaryContainer : '#FFFFFF', marginLeft: 6, flexShrink: 1 },
+  pendingCard:  { ...cardStyle(t), flexDirection: 'row', alignItems: 'center', padding: 14, marginBottom: 12 },
 
   calendarCard: { ...cardStyle(t), padding: 6, overflow: 'hidden', marginBottom: 12 },
   legend:       { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 8, paddingBottom: 8 },
   legendItem:   { flexDirection: 'row', alignItems: 'center', marginHorizontal: 6, marginTop: 4 },
   legendDot:    { width: 8, height: 8, borderRadius: 4, marginRight: 5 },
+  legendPlanned:{ backgroundColor: 'transparent', borderWidth: 1.5, borderColor: t.colors.primary, borderStyle: 'dashed' },
   legendText:   { fontFamily: font.regular, fontSize: 12, color: t.colors.muted },
 
   balance:      { ...cardStyle(t), marginBottom: 20 },
@@ -643,6 +746,8 @@ const useStyles = makeStyles(t => ({
   shiftBody:    { flex: 1 },
   shiftTime:    { fontFamily: font.semibold, fontSize: 16, color: t.colors.onSurface, fontVariant: ['tabular-nums'] },
   shiftMeta:    { fontFamily: font.regular, fontSize: 13, color: t.colors.muted, marginTop: 2 },
+  plannedShift: { borderStyle: 'dashed', borderWidth: 1.5, borderColor: t.colors.outline, backgroundColor: t.dark ? t.colors.background : t.colors.surface, shadowOpacity: 0, elevation: 0 },
+  plannedBar:   { backgroundColor: 'transparent', borderWidth: 2, borderStyle: 'dashed' },
   shiftNote:    { fontFamily: font.regular, fontSize: 13, color: t.colors.onSurfaceVariant, marginTop: 4, fontStyle: 'italic' },
 
   addBtn:       { marginTop: 6, borderRadius: 14 },

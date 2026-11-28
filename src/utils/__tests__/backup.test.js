@@ -62,3 +62,10 @@ test('la copia incluye las nóminas reales', () => {
   const r = parseBackup(buildBackup({ ...state, payslips: { '2025-03': { h: { net: 900, gross: 1100 } } } }))
   expect(r.data.payslips).toEqual({ '2025-03': { h: { net: 900, gross: 1100 } } })
 })
+
+test('la copia incluye los turnos planificados', () => {
+  const planned = [{ id: 'p1', start: '2026-12-01T07:00:00.000Z', end: '2026-12-01T15:00:00.000Z', jobId: 'h' }, { start: 'mal' }]
+  const r = parseBackup(buildBackup({ entries: [], jobs: [], planned }))
+  expect(r.data.planned).toEqual([planned[0]])
+  expect(parseBackup(buildBackup({ entries: [], jobs: [] })).data.planned).toEqual([])
+})
