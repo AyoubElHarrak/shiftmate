@@ -52,6 +52,7 @@ import {
 } from '../utils/absences'
 import { rosterConfig, generateRoster, addToPattern, clampWeeks, TYPE_KEYS, TYPE_COLORS, PRESETS, FREE } from '../utils/rosters'
 import ScreenHeader from '../components/ScreenHeader'
+import ClockReminder from '../components/ClockReminder'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
@@ -345,6 +346,7 @@ export default function CalendarScreen() {
           subtitle={capitalize(format(new Date(), "EEEE d 'de' MMMM", { locale: es }))}
         />
 
+        <ClockReminder onDone={setSnack} />
         <View style={styles.hero} testID="month-hero">
           <Text style={styles.heroLabel}>{capitalize(format(visibleMonth, 'MMMM yyyy', { locale: es }))}</Text>
           <View style={styles.heroRow}>

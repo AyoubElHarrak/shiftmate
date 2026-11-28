@@ -10,6 +10,7 @@ import ScreenHeader from '../components/ScreenHeader'
 import HolidaySettings from '../components/HolidaySettings'
 import VacationSettings from '../components/VacationSettings'
 import BackupSettings from '../components/BackupSettings'
+import ReminderSettings from '../components/ReminderSettings'
 import { makeStyles } from '../theme'
 
 export default function SettingsScreen() {
@@ -18,9 +19,10 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <ScreenHeader title="Configurar" subtitle="Festivos, vacaciones y copias" />
+        <ScreenHeader title="Configurar" subtitle="Festivos, vacaciones, avisos y copias" />
         <HolidaySettings />
         <VacationSettings />
+        <ReminderSettings />
         <BackupSettings />
       </ScrollView>
     </View>

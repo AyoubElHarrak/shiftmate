@@ -16,6 +16,7 @@ import { AppContext } from '../context/AppContext'
 import { shiftHours, shiftLabel, jobForShift, elapsedLabel } from '../utils/shifts'
 import { entriesBetween } from '../utils/periods'
 import ScreenHeader from '../components/ScreenHeader'
+import ClockReminder from '../components/ClockReminder'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
@@ -81,6 +82,7 @@ export default function PunchScreen() {
   const header = (
     <View>
       <ScreenHeader title="Fichar" subtitle={capitalize(format(new Date(), "EEEE d 'de' MMMM", { locale: es }))} />
+      <ClockReminder onDone={setSnack} />
       <View style={[styles.punchCard, activeShift && styles.punchCardActive]} testID="punch-card">
         {activeShift ? (
           <>

@@ -61,7 +61,8 @@ export function parseBackup(text) {
       : [],
     ...(isObj(s.monthlyGoal) ? { monthlyGoal: s.monthlyGoal } : {}),
     ...(isObj(s.vacation) ? { vacation: s.vacation } : {}),
-    ...(isObj(s.roster) ? { roster: s.roster } : {})
+    ...(isObj(s.roster) ? { roster: s.roster } : {}),
+    ...(isObj(s.reminder) ? { reminder: s.reminder } : {})
   }
   const absences = sanitizeAbsences(raw.absences)
   const payslips = sanitizePayslips(raw.payslips)

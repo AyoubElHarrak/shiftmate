@@ -146,6 +146,10 @@ export function AppProvider({ children }) {
   }))
   const setVacationConfig = vacation => setSettings(s => ({ ...s, vacation }))
   const setRosterConfig = roster => setSettings(s => ({ ...s, roster }))
+  const setReminderConfig = reminder => setSettings(s => ({ ...s, reminder }))
+  // Avisos para fichar descartados (solo mientras la app está abierta)
+  const [dismissedReminders, setDismissed] = useState([])
+  const dismissReminder = id => setDismissed(prev => [...prev, id])
   const markAbsence  = (days, type) => setAbsences(prev => markDays(prev, days, type))
   const clearAbsence = days => setAbsences(prev => clearDays(prev, days))
   // Nómina real de un mes ('yyyy-MM') y perfil; null la borra
@@ -229,6 +233,9 @@ export function AppProvider({ children }) {
       clearAbsence,
       setVacationConfig,
       setRosterConfig,
+      setReminderConfig,
+      dismissedReminders,
+      dismissReminder,
       payslips,
       savePayslip,
       planned,
