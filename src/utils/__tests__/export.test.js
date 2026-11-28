@@ -79,3 +79,27 @@ test('descanso: columna en minutos y horas/importes ya descontados', () => {
   const csv = generateCsv([{ ...shift('2025-03-03', 8, 16, 'b'), breakMinutes: 30 }], jobs)
   expect(csv.split('\r\n')[1]).toBe('03/03/2025;Bar;08:00;16:00;7,50;7,50;0,00;0,00;67,50;0,00;0,00;67,50;30;')
 })
+
+test('CSV del año: turnos del año y resumen mes a mes con total', () => {
+  const { generateYearCsv } = require('../export')
+  const entries = [
+    shift('2025-01-10', 8, 16, 'h'),
+    shift('2025-03-03', 8, 16, 'h'),
+    shift('2025-03-04', 8, 12, 'b'),
+    shift('2024-12-31', 8, 16, 'h') // otro año: fuera
+  ]
+  const lines = generateYearCsv(entries, jobs, [], 2025).replace(/^﻿/, '').trimEnd().split('\r\n')
+  const blank = lines.indexOf('')
+  expect(blank).toBe(4) // cabecera + 3 turnos de 2025
+  expect(lines[1].startsWith('10/01/2025;')).toBe(true)
+  expect(lines[blank + 1].startsWith('Mes;Horas;')).toBe(true)
+  const months = lines.slice(blank + 2).map(l => l.split(';'))
+  expect(months).toHaveLength(13)
+  // Enero: 8 h Hospital → 80 + 100 extra = 180 bruto, IRPF 10 %
+  expect(months[0]).toEqual(['Enero', '8,00', '0,00', '180,00', '18,00', '0,00', '0,00', '0,00', '162,00'])
+  expect(months[1][1]).toBe('0,00')
+  // Marzo: Hospital 180 + Bar 36
+  expect(months[2].slice(0, 4)).toEqual(['Marzo', '12,00', '0,00', '216,00'])
+  expect(months[12].slice(0, 4)).toEqual(['TOTAL', '20,00', '0,00', '396,00'])
+  expect(months[12][8]).toBe('360,00')
+})

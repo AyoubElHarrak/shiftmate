@@ -20,7 +20,7 @@ import * as Sharing from 'expo-sharing'
 
 import HoursBarChart from '../components/HoursBarChart'
 import { AppContext } from '../context/AppContext'
-import { generateCsv } from '../utils/export'
+import { generateCsv, generateYearCsv } from '../utils/export'
 import { calcPayroll, calcYear, goalProgress } from '../utils/payroll'
 import { jobForShift } from '../utils/shifts'
 import { entriesBetween, weekBars, monthBars } from '../utils/periods'
@@ -72,8 +72,10 @@ export default function SummaryScreen() {
   const y = yearData.total
 
   const exportCsv = async (slice, prefix, date) => {
-    const csv  = generateCsv(slice, jobs, holidays, { includeMonthly: prefix === 'mes' })
-    const name = `shiftmate-${prefix}-${format(date, prefix === 'semana' ? 'yyyyMMdd' : 'yyyyMM')}.csv`
+    const csv  = prefix === 'año'
+      ? generateYearCsv(slice, jobs, holidays, date.getFullYear())
+      : generateCsv(slice, jobs, holidays, { includeMonthly: prefix === 'mes' })
+    const name = `shiftmate-${prefix === 'año' ? 'ano' : prefix}-${format(date, { semana: 'yyyyMMdd', mes: 'yyyyMM', año: 'yyyy' }[prefix])}.csv`
     try {
       if (Platform.OS === 'web') {
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -231,6 +233,11 @@ export default function SummaryScreen() {
         {y.nonTaxable > 0 && <Row label="Otros conceptos (no tributan)" value={eur(y.nonTaxable)} />}
         <Row label="Neto estimado" value={eur(y.net)} strong />
       </View>
+
+      <Button mode="outlined" icon="file-delimited" style={styles.exportBtn}
+        onPress={() => exportCsv(filtered, 'año', new Date(year, 0, 1))}>
+        Exportar CSV del año
+      </Button>
     </ScrollView>
     <Portal>
       <Dialog visible={!!goalForm} onDismiss={() => setGoalForm(null)}>
