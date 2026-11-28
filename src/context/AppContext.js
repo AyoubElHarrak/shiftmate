@@ -6,14 +6,18 @@
 
 import React, { createContext, useState, useEffect, useMemo, useRef } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { fetchHolidays } from '../utils/holidays'
+import { fetchHolidays, selectHolidays } from '../utils/holidays'
+import { openShift, closeShift } from '../utils/shifts'
 
 export const AppContext = createContext()
 
 // Claves de AsyncStorage
 const ENTRIES_KEY  = 'punchRecords'
 const JOBS_KEY     = 'jobProfiles'
-const HOLIDAYS_KEY = 'holidaysByYear' // { [year]: ['yyyy-MM-dd', …] }
+const HOLIDAYS_KEY = 'holidaysCacheV2' // { [year]: [{ date, name, global, counties }] }
+const OLD_HOLIDAYS_KEY = 'holidaysByYear' // caché antigua (solo fechas nacionales)
+const SETTINGS_KEY = 'settings'        // { region, customHolidays: [{ date, name }] }
+const ACTIVE_KEY   = 'activeShift'    // fichaje en curso { start, jobId } o null
 const COUNTRY      = 'ES'
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -28,6 +32,8 @@ export function AppProvider({ children }) {
   const [entries, setEntries]               = useState([])
   const [jobs, setJobs]                     = useState([])
   const [holidaysByYear, setHolidaysByYear] = useState({})
+  const [activeShift, setActiveShift]       = useState(null)
+  const [settings, setSettings]             = useState({ region: null, customHolidays: [] })
   const [loaded, setLoaded]                 = useState(false)
   const fetchingYears = useRef(new Set())
 
@@ -35,14 +41,19 @@ export function AppProvider({ children }) {
   useEffect(() => {
     ;(async () => {
       try {
-        const [e, j, h] = await Promise.all([
+        const [e, j, h, a, st] = await Promise.all([
           AsyncStorage.getItem(ENTRIES_KEY),
           AsyncStorage.getItem(JOBS_KEY),
-          AsyncStorage.getItem(HOLIDAYS_KEY)
+          AsyncStorage.getItem(HOLIDAYS_KEY),
+          AsyncStorage.getItem(ACTIVE_KEY),
+          AsyncStorage.getItem(SETTINGS_KEY)
         ])
+        AsyncStorage.removeItem(OLD_HOLIDAYS_KEY)
         if (e) setEntries(migrateEntries(JSON.parse(e)))
         if (j) setJobs(JSON.parse(j))
         if (h) setHolidaysByYear(JSON.parse(h))
+        if (a) setActiveShift(JSON.parse(a))
+        if (st) setSettings(prev => ({ ...prev, ...JSON.parse(st) }))
       } catch (err) {
         console.error('Error loading data', err)
       } finally {
@@ -65,6 +76,16 @@ export function AppProvider({ children }) {
     if (loaded) AsyncStorage.setItem(HOLIDAYS_KEY, JSON.stringify(holidaysByYear))
   }, [holidaysByYear, loaded])
 
+  useEffect(() => {
+    if (loaded) AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+  }, [settings, loaded])
+
+  useEffect(() => {
+    if (!loaded) return
+    if (activeShift) AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(activeShift))
+    else AsyncStorage.removeItem(ACTIVE_KEY)
+  }, [activeShift, loaded])
+
   // Descargar los festivos de cada año que tenga fichajes (y el actual)
   // si aún no están en caché. Si falla (sin conexión), se reintenta más adelante.
   useEffect(() => {
@@ -82,15 +103,42 @@ export function AppProvider({ children }) {
     })
   }, [entries, loaded, holidaysByYear])
 
-  const holidays = useMemo(
-    () => Object.values(holidaysByYear).flat(),
-    [holidaysByYear]
+  // Festivos que aplican (nacionales + comunidad + locales), con nombre…
+  const holidayList = useMemo(
+    () => selectHolidays(holidaysByYear, settings.region, settings.customHolidays),
+    [holidaysByYear, settings.region, settings.customHolidays]
   )
+  // …y solo las fechas, que es lo que usan los cálculos.
+  const holidays = useMemo(() => holidayList.map(h => h.date), [holidayList])
+
+  const setRegion = region => setSettings(s => ({ ...s, region }))
+  const addCustomHoliday = h => setSettings(s => ({
+    ...s,
+    customHolidays: [...s.customHolidays.filter(x => x.date !== h.date), h]
+      .sort((a, b) => a.date.localeCompare(b.date))
+  }))
+  const removeCustomHoliday = date => setSettings(s => ({
+    ...s, customHolidays: s.customHolidays.filter(x => x.date !== date)
+  }))
 
   // Funciones para manipular fichajes
   const addEntry    = entry   => setEntries(prev => [...prev, { ...entry, id: entry.id || newId() }])
   const updateEntry = updated => setEntries(prev => prev.map(e => e.id === updated.id ? updated : e))
   const deleteEntry = id      => setEntries(prev => prev.filter(e => e.id !== id))
+
+  // Fichaje en tiempo real
+  const clockIn  = jobId => setActiveShift(openShift(jobId))
+  const cancelClock = () => setActiveShift(null)
+  // Devuelve { shift } si se guardó, o { error, clash } si no.
+  const clockOut = (now = new Date()) => {
+    if (!activeShift) return { error: 'not-active' }
+    const result = closeShift(activeShift, entries, now)
+    if (result.shift) {
+      addEntry(result.shift)
+      setActiveShift(null)
+    }
+    return result
+  }
 
   // Funciones para trabajos
   const addJob    = job => setJobs(prev => [...prev, job])
@@ -103,6 +151,15 @@ export function AppProvider({ children }) {
       entries,
       jobs,
       holidays,
+      holidayList,
+      settings,
+      setRegion,
+      addCustomHoliday,
+      removeCustomHoliday,
+      activeShift,
+      clockIn,
+      clockOut,
+      cancelClock,
       addEntry,
       updateEntry,
       deleteEntry,

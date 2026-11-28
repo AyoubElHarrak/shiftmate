@@ -73,3 +73,54 @@ test('migrateEntries añade id a los fichajes antiguos y descarta incompletos', 
   expect(out[0].id).toEqual(expect.any(String))
   expect(out[1].id).toBe('abc')
 })
+
+test('fichaje en curso: se guarda, sobrevive a reiniciar y al cerrarlo crea el turno', async () => {
+  let ctx = await renderProvider()
+  await flush()
+  await act(async () => { ctx.clockIn('h') })
+  expect(ctx.activeShift).toEqual({ start: expect.any(String), jobId: 'h' })
+  expect(JSON.parse(await AsyncStorage.getItem('activeShift')).jobId).toBe('h')
+
+  // «Reiniciar la app»
+  ctx = await renderProvider()
+  await flush()
+  expect(ctx.activeShift?.jobId).toBe('h')
+
+  let result
+  await act(async () => { result = ctx.clockOut(new Date(Date.now() + 2 * 3600 * 1000)) })
+  expect(result.shift.jobId).toBe('h')
+  expect(ctx.activeShift).toBeNull()
+  expect(ctx.entries).toHaveLength(1)
+  expect(await AsyncStorage.getItem('activeShift')).toBeNull()
+})
+
+test('comunidad autónoma y festivos locales: se aplican y se guardan', async () => {
+  await AsyncStorage.setItem('punchRecords', JSON.stringify([
+    { id: 'a', start: '2025-01-01T07:00:00.000Z', end: '2025-01-01T15:00:00.000Z' }
+  ]))
+  global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve([
+    { date: '2025-01-01', localName: 'Año Nuevo', global: true },
+    { date: '2025-03-19', localName: 'San José', global: false, counties: ['ES-VC'] }
+  ]) }))
+  let ctx = await renderProvider()
+  await flush(); await flush()
+  expect(ctx.holidays).toEqual(['2025-01-01'])
+
+  await act(async () => {
+    ctx.setRegion('ES-VC')
+    ctx.addCustomHoliday({ date: '2025-01-22', name: 'San Vicente Mártir' })
+  })
+  expect(ctx.holidays).toEqual(['2025-01-01', '2025-01-22', '2025-03-19'])
+  expect(ctx.holidayList[2]).toEqual({ date: '2025-03-19', name: 'San José', kind: 'autonómico' })
+
+  // Reiniciar: se conserva la configuración y no se vuelve a descargar
+  global.fetch.mockClear()
+  ctx = await renderProvider()
+  await flush(); await flush()
+  expect(ctx.settings.region).toBe('ES-VC')
+  expect(ctx.holidays).toContain('2025-01-22')
+  expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/2025/'))
+
+  await act(async () => { ctx.removeCustomHoliday('2025-01-22') })
+  expect(ctx.holidays).not.toContain('2025-01-22')
+})

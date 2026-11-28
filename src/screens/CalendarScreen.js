@@ -1,13 +1,35 @@
 // src/screens/CalendarScreen.js
+//
+// Calendario de turnos: cada día puede tener varios turnos, cada uno con su
+// perfil de trabajo. Se pueden añadir, editar y borrar.
 
-import React, { useState, useEffect, useContext } from 'react'
-import { View, StyleSheet, Alert } from 'react-native'
-import { Text, Button, Divider } from 'react-native-paper'
-import { useRoute } from '@react-navigation/native'
+import React, { useState, useEffect, useContext, useMemo } from 'react'
+import { View, StyleSheet, ScrollView } from 'react-native'
+import {
+  Text,
+  Button,
+  Divider,
+  List,
+  IconButton,
+  Dialog,
+  Portal,
+  Chip,
+  HelperText,
+  Snackbar
+} from 'react-native-paper'
+import { TimePickerModal } from 'react-native-paper-dates'
+import { useRoute, useNavigation } from '@react-navigation/native'
 import { Calendar, LocaleConfig } from 'react-native-calendars'
-import DateTimePicker from '@react-native-community/datetimepicker'
-import { format, parseISO, isSameDay } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { AppContext } from '../context/AppContext'
+import {
+  buildShift,
+  shiftsOnDay,
+  findOverlap,
+  shiftHours,
+  shiftLabel,
+  jobForShift
+} from '../utils/shifts'
 
 // Configuración locale español
 LocaleConfig.locales['es'] = {
@@ -19,182 +41,251 @@ LocaleConfig.locales['es'] = {
 }
 LocaleConfig.defaultLocale = 'es'
 
-export default function CalendarScreen() {
-  const { entries: records, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
-  const route = useRoute()
-  const [selectedDay, setSelectedDay] = useState(format(new Date(), 'yyyy-MM-dd'))
-  const [entryTime, setEntryTime]     = useState(null)
-  const [exitTime, setExitTime]       = useState(null)
-  const [tempTime, setTempTime]       = useState(null)
-  const [timeTarget, setTimeTarget]   = useState(null)
+const SHIFT_DOT   = { key: 'turno', color: '#3B82F6' }
+const HOLIDAY_DOT = { key: 'festivo', color: '#DC2626' }
 
-  // Si dateString es undefined, tomamos el día actual.
-  const buildDate = (
-    dateString = format(new Date(), 'yyyy-MM-dd'),
-    hours,
-    minutes
-  ) => {
-    const [y, m, d] = dateString.split('-').map(n => parseInt(n, 10))
-    return new Date(y, m - 1, d, hours, minutes, 0, 0)
-  }
+const pad = n => String(n).padStart(2, '0')
+const hmLabel = t => (t ? `${pad(t.hours)}:${pad(t.minutes)}` : '--:--')
+const hmFromIso = iso => {
+  const d = parseISO(iso)
+  return { hours: d.getHours(), minutes: d.getMinutes() }
+}
+
+export default function CalendarScreen() {
+  const { entries, jobs, holidayList, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
+  const route      = useRoute()
+  const navigation = useNavigation()
+
+  const [selectedDay, setSelectedDay] = useState(format(new Date(), 'yyyy-MM-dd'))
+  const [snack, setSnack]             = useState('')
+
+  // Formulario de turno (null = cerrado)
+  const [form, setForm]         = useState(null) // { id?, jobId, from, to }
+  const [picker, setPicker]     = useState(null) // 'from' | 'to' | null
+  const [formError, setFormError] = useState('')
+  const [toDelete, setToDelete] = useState(null)
 
   // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
     if (route.params?.date) setSelectedDay(route.params.date)
   }, [route.params?.date])
 
-  // parseISO interpreta 'yyyy-MM-dd' en hora local (new Date() lo haría en UTC).
-  const selectedDate = parseISO(selectedDay)
-  const isOnSelectedDay = r => isSameDay(parseISO(r.start), selectedDate)
+  const dayShifts = useMemo(() => shiftsOnDay(entries, selectedDay), [entries, selectedDay])
 
-  useEffect(() => {
-    const rec = records.find(isOnSelectedDay)
-    if (rec) {
-      setEntryTime(parseISO(rec.start))
-      setExitTime(parseISO(rec.end))
-    } else {
-      setEntryTime(null)
-      setExitTime(null)
+  // Puntos: azul = hay turnos, rojo = festivo
+  const marked = useMemo(() => {
+    const m = {}
+    const add = (day, dot) => {
+      m[day] = m[day] || { dots: [] }
+      if (!m[day].dots.some(d => d.key === dot.key)) m[day].dots.push(dot)
     }
-  }, [selectedDay, records])
+    entries.forEach(r => add(format(parseISO(r.start), 'yyyy-MM-dd'), SHIFT_DOT))
+    holidayList.forEach(h => add(h.date, HOLIDAY_DOT))
+    m[selectedDay] = { dots: [], ...(m[selectedDay] || {}), selected: true, selectedColor: '#3B82F6' }
+    return m
+  }, [entries, holidayList, selectedDay])
 
-  const onSelectEntry = () => {
-    const now = new Date()
-    const defaultDT = buildDate(selectedDay, now.getHours(), now.getMinutes())
-    setTimeTarget('entry')
-    setTempTime(entryTime || defaultDT)
+  const holiday = holidayList.find(h => h.date === selectedDay)
+
+  const lastJobId = useMemo(() => {
+    const last = [...entries].sort((a, b) => parseISO(b.start) - parseISO(a.start))[0]
+    return last?.jobId && jobs.some(j => j.id === last.jobId) ? last.jobId : jobs[0]?.id
+  }, [entries, jobs])
+
+  const openNew = () => {
+    setFormError('')
+    setForm({ jobId: lastJobId, from: null, to: null })
   }
 
-  const onSelectExit = () => {
-    const now = new Date()
-    const defaultDT = buildDate(selectedDay, now.getHours(), now.getMinutes())
-    setTimeTarget('exit')
-    setTempTime(exitTime || defaultDT)
+  const openEdit = shift => {
+    setFormError('')
+    setForm({
+      id:    shift.id,
+      jobId: jobForShift(shift, jobs)?.id,
+      from:  hmFromIso(shift.start),
+      to:    hmFromIso(shift.end)
+    })
   }
 
-  const saveRecord = () => {
-    if (tempTime && timeTarget) {
-      if (timeTarget === 'entry') setEntryTime(tempTime)
-      else setExitTime(tempTime)
-      setTempTime(null)
-      setTimeTarget(null)
+  const saveForm = () => {
+    if (!form.from || !form.to) {
+      setFormError('Selecciona la hora de entrada y la de salida.')
       return
     }
-    if (!entryTime || !exitTime) return
-
-    let exit = exitTime
-    if (exit <= entryTime) exit = new Date(exit.getTime() + 24 * 3600 * 1000)
-    const newRec = { start: entryTime.toISOString(), end: exit.toISOString() }
-
-    const existing = records.find(isOnSelectedDay)
-    if (existing) updateEntry({ ...existing, ...newRec })
-    else addEntry(newRec)
-    Alert.alert('Guardado', 'Registro actualizado correctamente.')
+    if (form.from.hours === form.to.hours && form.from.minutes === form.to.minutes) {
+      setFormError('La entrada y la salida no pueden ser a la misma hora.')
+      return
+    }
+    const shift = {
+      ...(form.id ? entries.find(e => e.id === form.id) : {}),
+      ...buildShift(selectedDay, form.from, form.to),
+      jobId: form.jobId || null
+    }
+    const clash = findOverlap(shift, entries)
+    if (clash) {
+      setFormError(`Se solapa con el turno ${shiftLabel(clash)} del ${format(parseISO(clash.start), 'dd/MM')}.`)
+      return
+    }
+    if (form.id) updateEntry(shift)
+    else addEntry(shift)
+    setForm(null)
+    setSnack(form.id ? 'Turno actualizado' : 'Turno guardado')
   }
 
-  const deleteRecord = () => {
-    Alert.alert(
-      'Eliminar registros',
-      '¿Quieres eliminar el fichaje de este día?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: () => {
-            records.filter(isOnSelectedDay).forEach(r => deleteEntry(r.id))
-            setEntryTime(null)
-            setExitTime(null)
-            Alert.alert('Eliminado', 'Registro borrado correctamente.')
-          }
-        }
-      ]
-    )
+  const confirmDelete = () => {
+    deleteEntry(toDelete.id)
+    setToDelete(null)
+    setSnack('Turno eliminado')
   }
 
-  const marked = {}
-  records.forEach(r => {
-    try {
-      const d = format(parseISO(r.start), 'yyyy-MM-dd')
-      marked[d] = { marked: true, dotColor: '#3B82F6' }
-    } catch {}
-  })
-  marked[selectedDay] = {
-    ...(marked[selectedDay] || {}),
-    selected: true,
-    selectedColor: '#3B82F6'
-  }
+  const totalDay = dayShifts.reduce((sum, s) => sum + shiftHours(s), 0)
 
   return (
-    <View style={styles.container}>
-      <Calendar
-        firstDay={1}
-        markedDates={marked}
-        onDayPress={day => setSelectedDay(day.dateString)}
-      />
-      <Divider style={{ marginVertical: 16 }} />
-
-      <Text style={styles.label}>
-        Fecha: {format(selectedDate, 'dd/MM/yyyy')}
-      </Text>
-
-      <Button mode="outlined" onPress={onSelectEntry} style={styles.btn}>
-        {entryTime
-          ? `Entrada: ${format(entryTime, 'HH:mm')}`
-          : 'Seleccionar entrada'}
-      </Button>
-      <Button
-        mode="outlined"
-        onPress={onSelectExit}
-        style={[styles.btn, { marginBottom: 20 }]}
-      >
-        {exitTime
-          ? `Salida: ${format(exitTime, 'HH:mm')}`
-          : 'Seleccionar salida'}
-      </Button>
-
-      {timeTarget && (
-        <DateTimePicker
-          value={tempTime}
-          mode="time"
-          display="spinner"
-          locale="es-ES"
-          onChange={(e, dt) => {
-            if (e.type === 'set' && dt) setTempTime(dt)
-            else {
-              setTempTime(null)
-              setTimeTarget(null)
-            }
-          }}
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Calendar
+          testID="calendar"
+          firstDay={1}
+          current={selectedDay}
+          markingType="multi-dot"
+          markedDates={marked}
+          onDayPress={day => setSelectedDay(day.dateString)}
         />
-      )}
+        <Divider style={{ marginVertical: 16 }} />
 
-      <Button mode="contained" onPress={saveRecord} style={styles.saveBtn}>
-        {timeTarget
-          ? 'Aceptar hora'
-          : !entryTime || !exitTime
-          ? 'Selecciona ambas horas'
-          : 'Guardar registro'}
-      </Button>
+        <Text style={styles.label}>
+          {format(parseISO(selectedDay), 'dd/MM/yyyy')}
+          {dayShifts.length > 0 && ` · ${totalDay.toFixed(2).replace(".", ",")} h`}
+        </Text>
 
-      {records.some(isOnSelectedDay) && (
-        <Button
-          mode="text"
-          icon="delete"
-          onPress={deleteRecord}
-          style={styles.deleteBtn}
-        >
-          Eliminar registros
+        {holiday && (
+          <Text style={styles.holiday} testID="holiday-label">Festivo {holiday.kind}: {holiday.name}</Text>
+        )}
+
+        {dayShifts.length === 0 && (
+          <Text style={styles.empty}>No hay turnos este día.</Text>
+        )}
+
+        {dayShifts.map(shift => (
+          <List.Item
+            key={shift.id}
+            testID="shift-item"
+            style={styles.shift}
+            title={shiftLabel(shift)}
+            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h`}
+            left={props => <List.Icon {...props} icon="clock-outline" />}
+            right={() => (
+              <View style={styles.actions}>
+                <IconButton icon="pencil" accessibilityLabel="Editar turno" onPress={() => openEdit(shift)} />
+                <IconButton icon="delete" accessibilityLabel="Eliminar turno" onPress={() => setToDelete(shift)} />
+              </View>
+            )}
+            onPress={() => openEdit(shift)}
+          />
+        ))}
+
+        <Button mode="contained" icon="plus" onPress={openNew} style={styles.addBtn}>
+          Añadir turno
         </Button>
-      )}
+
+        {jobs.length === 0 && (
+          <Button mode="text" onPress={() => navigation.navigate('Configurar')}>
+            Aún no tienes perfiles de trabajo: crea uno en Configurar
+          </Button>
+        )}
+      </ScrollView>
+
+      <Portal>
+        {/* Formulario de turno */}
+        <Dialog visible={!!form && !picker} onDismiss={() => setForm(null)}>
+          <Dialog.Title>{form?.id ? 'Editar turno' : 'Nuevo turno'}</Dialog.Title>
+          <Dialog.Content>
+            {jobs.length > 0 && (
+              <>
+                <Text style={styles.fieldLabel}>Perfil de trabajo</Text>
+                <View style={styles.chips}>
+                  {jobs.map(job => (
+                    <Chip
+                      key={job.id}
+                      selected={form?.jobId === job.id}
+                      showSelectedOverlay
+                      onPress={() => setForm(f => ({ ...f, jobId: job.id }))}
+                      accessibilityLabel={`Perfil: ${job.name || `Perfil ${job.id}`}`}
+                      style={styles.chip}
+                    >
+                      {job.name || `Perfil ${job.id}`}
+                    </Chip>
+                  ))}
+                </View>
+              </>
+            )}
+            <Button mode="outlined" onPress={() => setPicker('from')} style={styles.timeBtn}>
+              Entrada: {hmLabel(form?.from)}
+            </Button>
+            <Button mode="outlined" onPress={() => setPicker('to')} style={styles.timeBtn}>
+              Salida: {hmLabel(form?.to)}
+            </Button>
+            {form?.from && form?.to &&
+              (form.to.hours * 60 + form.to.minutes) < (form.from.hours * 60 + form.from.minutes) && (
+              <HelperText type="info" visible>La salida es al día siguiente.</HelperText>
+            )}
+            {!!formError && <HelperText type="error" visible>{formError}</HelperText>}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setForm(null)}>Cancelar</Button>
+            <Button onPress={saveForm}>Guardar</Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        {/* Confirmación de borrado */}
+        <Dialog visible={!!toDelete} onDismiss={() => setToDelete(null)}>
+          <Dialog.Title>Eliminar turno</Dialog.Title>
+          <Dialog.Content>
+            <Text>¿Eliminar el turno {toDelete && shiftLabel(toDelete)}?</Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setToDelete(null)}>Cancelar</Button>
+            <Button textColor="#DC2626" onPress={confirmDelete}>Eliminar</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+
+      <TimePickerModal
+        visible={!!picker}
+        locale="es"
+        use24HourClock
+        defaultInputType="keyboard"
+        label={picker === 'from' ? 'Hora de entrada' : 'Hora de salida'}
+        cancelLabel="Cancelar"
+        confirmLabel="Aceptar"
+        hours={form?.[picker]?.hours ?? new Date().getHours()}
+        minutes={form?.[picker]?.minutes ?? 0}
+        onDismiss={() => setPicker(null)}
+        onConfirm={time => {
+          setForm(f => ({ ...f, [picker]: time }))
+          setFormError('')
+          setPicker(null)
+        }}
+      />
+
+      <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={2000}>
+        {snack}
+      </Snackbar>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: '#F3F4F6' },
-  label:     { textAlign: 'center', marginBottom: 12, fontWeight: '600' },
-  btn:       { marginBottom: 12 },
-  saveBtn:   { marginTop: 8 },
-  deleteBtn: { marginTop: 4, alignSelf: 'center' }
+  screen:     { flex: 1, backgroundColor: '#F3F4F6' },
+  container:  { padding: 16, paddingBottom: 32 },
+  label:      { textAlign: 'center', marginBottom: 12, fontWeight: '600' },
+  empty:      { textAlign: 'center', color: '#6B7280', marginBottom: 12 },
+  holiday:    { textAlign: 'center', color: '#DC2626', marginBottom: 12 },
+  shift:      { backgroundColor: '#fff', borderRadius: 8, marginBottom: 8 },
+  actions:    { flexDirection: 'row', alignItems: 'center' },
+  addBtn:     { marginTop: 8 },
+  fieldLabel: { marginBottom: 8, fontWeight: '500' },
+  chips:      { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
+  chip:       { marginRight: 8, marginBottom: 8 },
+  timeBtn:    { marginBottom: 8 }
 })
