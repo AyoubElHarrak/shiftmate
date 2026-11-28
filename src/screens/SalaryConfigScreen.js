@@ -21,6 +21,14 @@ const normalizeDecimal = value => {
   return match ? val : val.slice(0, -1)
 }
 
+const FIELD_LABELS = {
+  hourlyRate:              'Salario base (€/h)',
+  extraNightRate:          'Plus nocturnidad (€/h)',
+  extraHolidayRate:        'Plus festivos (€/h)',
+  irpfReduction:           'Reducción IRPF (%)',
+  socialSecurityReduction: 'Reducción SS (%)'
+}
+
 // Validación
 const JobSchema = Yup.object().shape({
   name:       Yup.string().min(1, 'Debe tener al menos 1 carácter').notRequired(),
@@ -147,16 +155,23 @@ export default function SalaryConfigScreen() {
         }) => (
           <View style={styles.form}>
 
+            <TextInput
+              label="Nombre del perfil (p. ej. Hospital, Bar…)"
+              accessibilityLabel="Nombre del perfil"
+              mode="outlined"
+              value={values.name}
+              onChangeText={text => setFieldValue('name', text)}
+              onBlur={handleBlur('name')}
+              style={styles.input}
+            />
+
             {/* BLOQUE 1: REMUNERACIONES */}
             <Text style={styles.blockTitle}>1. Remuneraciones</Text>
             {['hourlyRate', 'extraNightRate', 'extraHolidayRate'].map(field => (
               <React.Fragment key={field}>
                 <TextInput
-                  label={{
-                    hourlyRate: 'Salario base (€/h)',
-                    extraNightRate: 'Plus nocturnidad (€/h)',
-                    extraHolidayRate: 'Plus festivos (€/h)'
-                  }[field]}
+                  label={FIELD_LABELS[field]}
+                  accessibilityLabel={FIELD_LABELS[field]}
                   mode="outlined"
                   keyboardType="numeric"
                   value={values[field]}
@@ -210,10 +225,8 @@ export default function SalaryConfigScreen() {
             {['irpfReduction', 'socialSecurityReduction'].map(field => (
               <React.Fragment key={field}>
                 <TextInput
-                  label={{
-                    irpfReduction: 'Reducción IRPF (%)',
-                    socialSecurityReduction: 'Reducción SS (%)'
-                  }[field]}
+                  label={FIELD_LABELS[field]}
+                  accessibilityLabel={FIELD_LABELS[field]}
                   mode="outlined"
                   keyboardType="numeric"
                   value={values[field]}
