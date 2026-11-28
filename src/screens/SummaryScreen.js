@@ -26,6 +26,7 @@ import { AppContext } from '../context/AppContext'
 import { generateCsv, generateYearCsv } from '../utils/export'
 import { calcPayroll, calcYear, goalProgress, grossComposition, NO_JOB } from '../utils/payroll'
 import PayCompositionChart from '../components/PayCompositionChart'
+import PayrollSimulator from '../components/PayrollSimulator'
 import { monthComparison, yearComparison } from '../utils/payslips'
 import { buildMonthReport } from '../utils/report'
 import { vacationBalance } from '../utils/absences'
@@ -71,6 +72,7 @@ export default function SummaryScreen() {
   const [year, setYear]             = useState(() => new Date().getFullYear())
   const [goalForm, setGoalForm]     = useState(null) // { type, value } mientras se edita
   const [slipForm, setSlipForm]     = useState(null) // { id, name, net, gross, exists } nómina real
+  const [simOpen, setSimOpen]       = useState(false)
 
   // Turnos del perfil elegido (los turnos sin perfil cuentan como el primero)
   const filtered = useMemo(
@@ -321,6 +323,12 @@ export default function SummaryScreen() {
         {jobs.length === 0 && (
           <Text style={styles.hint}>{t('Crea un perfil en la pestaña Perfil para calcular importes.')}</Text>
         )}
+        {jobs.length > 0 && (
+          <Button compact mode="contained-tonal" icon="calculator-variant-outline" style={styles.simBtn}
+            onPress={() => setSimOpen(true)} accessibilityLabel={t('Simular cambios en la nómina')}>
+            {t('Simular: ¿y si…?')}
+          </Button>
+        )}
       </View>
 
       {bank.length > 0 && (
@@ -452,6 +460,9 @@ export default function SummaryScreen() {
         {t('Exportar CSV del año')}
       </Button>
     </ScrollView>
+    <PayrollSimulator visible={simOpen} onDismiss={() => setSimOpen(false)}
+      entries={entriesBetween(entries, monthStart, addMonths(monthStart, 1))} jobs={jobs} holidays={holidays}
+      monthStart={monthStart} jobId={onlyJob} />
     <Portal>
       <Dialog visible={!!goalForm} onDismiss={() => setGoalForm(null)}>
         <Dialog.Title>{t('Objetivo mensual')}</Dialog.Title>
@@ -559,5 +570,6 @@ const useStyles = makeStyles(t => ({
   progress:     { height: 8, borderRadius: 4, marginTop: 10, overflow: 'hidden' },
   progressBar:  { height: 8, backgroundColor: t.colors.track },
   goalBtn:      { alignSelf: 'flex-end' },
+  simBtn:       { alignSelf: 'flex-start', marginTop: 10, borderRadius: 12 },
   segmented:    { marginBottom: 12 }
 }))

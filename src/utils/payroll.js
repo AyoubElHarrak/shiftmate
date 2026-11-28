@@ -85,6 +85,14 @@ export function overtimeHours(entries, weeklyLimit) {
   return extra
 }
 
+/** Deducciones (IRPF, Seguridad Social y otras, en % del bruto) de un bruto. */
+export function deductionsFor(job = {}, gross = 0) {
+  const irpf  = gross * num(job.irpfReduction) / 100
+  const ss    = gross * num(job.socialSecurityReduction) / 100
+  const other = gross * sumAmounts(job.deductionExtras) / 100
+  return { irpf, ss, other, total: irpf + ss + other }
+}
+
 /** Nómina de un único perfil para una lista de turnos. */
 export function calcJobPayroll(entries, job = {}, holidays = [], { includeMonthly = false, month } = {}) {
   const summary = calcSummary(entries, job, holidays)
@@ -97,10 +105,7 @@ export function calcJobPayroll(entries, job = {}, holidays = [], { includeMonthl
   const extras     = includeMonthly ? sumAmounts(job.earningsExtras) : 0
   const extraPay   = includeMonthly ? extraPayFor(job, monthOf(month, entries)) : 0
   const gross      = hourly + extras + extraPay
-  const irpf       = gross * num(job.irpfReduction) / 100
-  const ss         = gross * num(job.socialSecurityReduction) / 100
-  const other      = gross * sumAmounts(job.deductionExtras) / 100
-  const deductions = irpf + ss + other
+  const { irpf, ss, other, total: deductions } = deductionsFor(job, gross)
   const nonTaxable = includeMonthly ? sumAmounts(job.otherConcepts) : 0
 
   return {
