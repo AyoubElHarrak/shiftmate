@@ -4,8 +4,8 @@
 // deducciones y neto) por perfil de trabajo o de todos juntos.
 
 import React, { useContext, useState, useMemo } from 'react'
-import { View, StyleSheet, ScrollView } from 'react-native'
-import { Text, Button, Chip, Divider } from 'react-native-paper'
+import { View, StyleSheet, ScrollView, Platform } from 'react-native'
+import { Text, Button, Chip, Divider, Snackbar } from 'react-native-paper'
 import {
   startOfMonth,
   startOfWeek,
@@ -47,6 +47,7 @@ export default function SummaryScreen() {
   const [weekStart, setWeekStart]   = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()))
   const [jobFilter, setJobFilter]   = useState(ALL)
+  const [snack, setSnack]           = useState('')
 
   // Turnos del perfil elegido (los turnos sin perfil cuentan como el primero)
   const filtered = useMemo(
@@ -65,18 +66,31 @@ export default function SummaryScreen() {
   const m = month.total
 
   const exportCsv = async (slice, prefix, date) => {
-    const csv  = generateCsv(slice, jobs)
-    const name = `${prefix}-${format(date, prefix === 'semana' ? 'yyyyMMdd' : 'yyyyMM')}.csv`
-    const file = new File(Paths.document, name)
-    file.create({ overwrite: true })
-    await file.write(csv)
-    await Sharing.shareAsync(file.uri)
+    const csv  = generateCsv(slice, jobs, holidays, { includeMonthly: prefix === 'mes' })
+    const name = `shiftmate-${prefix}-${format(date, prefix === 'semana' ? 'yyyyMMdd' : 'yyyyMM')}.csv`
+    try {
+      if (Platform.OS === 'web') {
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+        const a = Object.assign(document.createElement('a'), { href: url, download: name })
+        a.click()
+        URL.revokeObjectURL(url)
+        return
+      }
+      const file = new File(Paths.cache, name)
+      file.create({ overwrite: true })
+      await file.write(csv)
+      await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: name })
+    } catch (err) {
+      console.warn('Error exportando CSV', err)
+      setSnack('No se pudo exportar el CSV')
+    }
   }
 
   const weekTitle = `${format(weekStart, 'd MMM', { locale: es })} – ${format(addDays(weekStart, 6), 'd MMM', { locale: es })}`
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
+    <View style={styles.screen}>
+    <ScrollView contentContainerStyle={styles.container}>
       {jobs.length > 1 && (
         <View style={styles.chips}>
           {[{ id: ALL, name: 'Todos' }, ...jobs].map(j => (
@@ -164,6 +178,8 @@ export default function SummaryScreen() {
         Exportar CSV del mes
       </Button>
     </ScrollView>
+    <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={3000}>{snack}</Snackbar>
+    </View>
   )
 }
 
