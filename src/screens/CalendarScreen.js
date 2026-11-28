@@ -4,7 +4,8 @@
 // perfil de trabajo. Se pueden añadir, editar y borrar.
 
 import React, { useState, useEffect, useContext, useMemo } from 'react'
-import { View, StyleSheet, ScrollView } from 'react-native'
+import { View, ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Text,
   Button,
@@ -16,12 +17,15 @@ import {
   Chip,
   HelperText,
   Snackbar,
-  TextInput
+  TextInput,
+  TouchableRipple,
+  useTheme
 } from 'react-native-paper'
-import { TimePickerModal } from 'react-native-paper-dates'
 import { useRoute, useNavigation } from '@react-navigation/native'
 import { Calendar, LocaleConfig } from 'react-native-calendars'
-import { format, parseISO } from 'date-fns'
+import { format, parseISO, startOfMonth, addMonths } from 'date-fns'
+import { es } from 'date-fns/locale'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppContext } from '../context/AppContext'
 import {
   buildShift,
@@ -32,6 +36,11 @@ import {
   jobForShift,
   frequentShifts
 } from '../utils/shifts'
+import { entriesBetween } from '../utils/periods'
+import { calcPayroll } from '../utils/payroll'
+import ScreenHeader from '../components/ScreenHeader'
+import TimePickerSheet from '../components/TimePickerSheet'
+import { font, cardStyle, jobColor, makeStyles } from '../theme'
 
 // Configuración locale español
 LocaleConfig.locales['es'] = {
@@ -43,8 +52,8 @@ LocaleConfig.locales['es'] = {
 }
 LocaleConfig.defaultLocale = 'es'
 
-const SHIFT_DOT   = { key: 'turno', color: '#3B82F6' }
-const HOLIDAY_DOT = { key: 'festivo', color: '#DC2626' }
+const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1)
+const num = n => (n || 0).toFixed(2).replace('.', ',')
 
 const pad = n => String(n).padStart(2, '0')
 const hmLabel = t => (t ? `${pad(t.hours)}:${pad(t.minutes)}` : '--:--')
@@ -54,7 +63,10 @@ const hmFromIso = iso => {
 }
 
 export default function CalendarScreen() {
-  const { entries, jobs, holidayList, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
+  const insets = useSafeAreaInsets()
+  const theme  = useTheme()
+  const styles = useStyles()
+  const { entries, jobs, holidays = [], holidayList, addEntry, updateEntry, deleteEntry } = useContext(AppContext)
   const route      = useRoute()
   const navigation = useNavigation()
 
@@ -67,26 +79,59 @@ export default function CalendarScreen() {
   const [formError, setFormError] = useState('')
   const [toDelete, setToDelete] = useState(null)
   const [copied, setCopied]     = useState(null) // turno copiado para pegar en otro día
+  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()))
 
   // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
-    if (route.params?.date) setSelectedDay(route.params.date)
+    if (route.params?.date) {
+      setSelectedDay(route.params.date)
+      setVisibleMonth(startOfMonth(parseISO(route.params.date)))
+    }
   }, [route.params?.date])
 
   const dayShifts = useMemo(() => shiftsOnDay(entries, selectedDay), [entries, selectedDay])
 
-  // Puntos: azul = hay turnos, rojo = festivo
+  // Resumen del mes que se ve en el calendario
+  const monthTotals = useMemo(() => {
+    const list = entriesBetween(entries, visibleMonth, addMonths(visibleMonth, 1))
+    const t = calcPayroll(list, jobs, holidays, { includeMonthly: true }).total
+    return { shifts: list.length, hours: t.hours.total, net: t.net }
+  }, [entries, jobs, holidays, visibleMonth])
+
+  // Puntos: uno por perfil de trabajo con su color; rojo = festivo
   const marked = useMemo(() => {
     const m = {}
     const add = (day, dot) => {
       m[day] = m[day] || { dots: [] }
       if (!m[day].dots.some(d => d.key === dot.key)) m[day].dots.push(dot)
     }
-    entries.forEach(r => add(format(parseISO(r.start), 'yyyy-MM-dd'), SHIFT_DOT))
-    holidayList.forEach(h => add(h.date, HOLIDAY_DOT))
-    m[selectedDay] = { dots: [], ...(m[selectedDay] || {}), selected: true, selectedColor: '#3B82F6' }
+    entries.forEach(r => {
+      const id = jobForShift(r, jobs)?.id
+      add(format(parseISO(r.start), 'yyyy-MM-dd'), { key: `job-${id}`, color: jobColor(jobs, id), selectedDotColor: '#FFFFFF' })
+    })
+    holidayList.forEach(h => add(h.date, { key: 'festivo', color: theme.colors.holiday, selectedDotColor: '#FFFFFF' }))
+    m[selectedDay] = { dots: [], ...(m[selectedDay] || {}), selected: true, selectedColor: theme.colors.primary }
     return m
-  }, [entries, holidayList, selectedDay])
+  }, [entries, jobs, holidayList, selectedDay, theme])
+
+  const calendarTheme = useMemo(() => ({
+    calendarBackground:         theme.colors.surface,
+    dayTextColor:               theme.colors.onSurface,
+    textDisabledColor:          theme.dark ? '#4B5563' : '#C4C8D0',
+    monthTextColor:             theme.colors.onSurface,
+    arrowColor:                 theme.colors.primary,
+    todayTextColor:             theme.colors.primary,
+    selectedDayBackgroundColor: theme.colors.primary,
+    selectedDayTextColor:       theme.colors.onPrimary,
+    textSectionTitleColor:      theme.colors.muted,
+    textDayFontFamily:          font.regular,
+    textMonthFontFamily:        font.semibold,
+    textDayHeaderFontFamily:    font.medium,
+    textMonthFontWeight:        '400',
+    textDayHeaderFontWeight:    '400',
+    textMonthFontSize:          16,
+    textDayHeaderFontSize:      12
+  }), [theme])
 
   const holiday = holidayList.find(h => h.date === selectedDay)
 
@@ -176,53 +221,90 @@ export default function CalendarScreen() {
   const totalDay = dayShifts.reduce((sum, s) => sum + shiftHours(s), 0)
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Calendar
-          testID="calendar"
-          firstDay={1}
-          current={selectedDay}
-          markingType="multi-dot"
-          markedDates={marked}
-          onDayPress={day => setSelectedDay(day.dateString)}
+        <ScreenHeader
+          title="Calendario"
+          subtitle={capitalize(format(new Date(), "EEEE d 'de' MMMM", { locale: es }))}
         />
-        <Divider style={{ marginVertical: 16 }} />
 
-        <Text style={styles.label}>
-          {format(parseISO(selectedDay), 'dd/MM/yyyy')}
-          {dayShifts.length > 0 && ` · ${totalDay.toFixed(2).replace(".", ",")} h`}
-        </Text>
+        <View style={styles.hero} testID="month-hero">
+          <Text style={styles.heroLabel}>{capitalize(format(visibleMonth, 'MMMM yyyy', { locale: es }))}</Text>
+          <View style={styles.heroRow}>
+            <View style={[styles.heroStat, styles.heroStatHours]}>
+              <Text style={styles.heroValue}>{num(monthTotals.hours)}<Text style={styles.heroUnit}> h</Text></Text>
+              <Text style={styles.heroCaption}>Horas</Text>
+            </View>
+            <View style={styles.heroStat}>
+              <Text style={styles.heroValue}>{monthTotals.shifts}</Text>
+              <Text style={styles.heroCaption}>Turnos</Text>
+            </View>
+            <View style={[styles.heroStat, styles.heroStatWide]}>
+              <Text style={styles.heroValue}>{num(monthTotals.net)}<Text style={styles.heroUnit}> €</Text></Text>
+              <Text style={styles.heroCaption}>Neto estimado</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.calendarCard}>
+          <Calendar
+            key={theme.dark ? 'dark' : 'light'}
+            testID="calendar"
+            firstDay={1}
+            current={selectedDay}
+            markingType="multi-dot"
+            markedDates={marked}
+            theme={calendarTheme}
+            onDayPress={day => setSelectedDay(day.dateString)}
+            onMonthChange={m => setVisibleMonth(startOfMonth(parseISO(m.dateString)))}
+          />
+        </View>
+
+        <View style={styles.dayHeader}>
+          <Text style={styles.dayTitle}>
+            {capitalize(format(parseISO(selectedDay), "EEEE d 'de' MMMM", { locale: es }))}
+          </Text>
+          {dayShifts.length > 0 && (
+            <View style={styles.pill}><Text style={styles.pillText}>{num(totalDay)} h</Text></View>
+          )}
+        </View>
 
         {holiday && (
-          <Text style={styles.holiday} testID="holiday-label">Festivo {holiday.kind}: {holiday.name}</Text>
+          <View style={styles.holiday}>
+            <MaterialCommunityIcons name="party-popper" size={16} color={theme.colors.holiday} />
+            <Text style={styles.holidayText} testID="holiday-label">Festivo {holiday.kind}: {holiday.name}</Text>
+          </View>
         )}
 
         {dayShifts.length === 0 && (
           <Text style={styles.empty}>No hay turnos este día.</Text>
         )}
 
-        {dayShifts.map(shift => (
-          <List.Item
-            key={shift.id}
-            testID="shift-item"
-            style={styles.shift}
-            title={shiftLabel(shift)}
-            titleNumberOfLines={2}
-            description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h${shift.breakMinutes ? ` (descanso ${shift.breakMinutes} min)` : ''}${shift.note ? `\n${shift.note}` : ''}`}
-            descriptionNumberOfLines={3}
-            left={props => <List.Icon {...props} icon="clock-outline" />}
-            right={() => (
-              <View style={styles.actions}>
-                <IconButton icon="content-copy" accessibilityLabel="Copiar turno" onPress={() => copyShift(shift)} />
-                <IconButton icon="pencil" accessibilityLabel="Editar turno" onPress={() => openEdit(shift)} />
-                <IconButton icon="delete" accessibilityLabel="Eliminar turno" onPress={() => setToDelete(shift)} />
+        {dayShifts.map(shift => {
+          const job = jobForShift(shift, jobs)
+          return (
+            <TouchableRipple key={shift.id} testID="shift-item" style={styles.shift} borderless
+              onPress={() => openEdit(shift)} accessibilityLabel={`Turno ${shiftLabel(shift)}`}>
+              <View style={styles.shiftRow}>
+                <View style={[styles.shiftBar, { backgroundColor: jobColor(jobs, job?.id) }]} />
+                <View style={styles.shiftBody}>
+                  <Text style={styles.shiftTime}>{shiftLabel(shift)}</Text>
+                  <Text style={styles.shiftMeta}>
+                    {job?.name || 'Sin perfil'} · {num(shiftHours(shift))} h
+                    {shift.breakMinutes ? ` · descanso ${shift.breakMinutes} min` : ''}
+                  </Text>
+                  {!!shift.note && <Text style={styles.shiftNote} numberOfLines={2}>{shift.note}</Text>}
+                </View>
+                <IconButton icon="content-copy" size={20} iconColor={theme.colors.muted} accessibilityLabel="Copiar turno" onPress={() => copyShift(shift)} />
+                <IconButton icon="pencil-outline" size={20} iconColor={theme.colors.muted} accessibilityLabel="Editar turno" onPress={() => openEdit(shift)} />
+                <IconButton icon="trash-can-outline" size={20} iconColor={theme.colors.error} accessibilityLabel="Eliminar turno" onPress={() => setToDelete(shift)} />
               </View>
-            )}
-            onPress={() => openEdit(shift)}
-          />
-        ))}
+            </TouchableRipple>
+          )
+        })}
 
-        <Button mode="contained" icon="plus" onPress={openNew} style={styles.addBtn}>
+        <Button mode="contained" icon="plus" onPress={openNew} style={styles.addBtn}
+          contentStyle={styles.addBtnContent} labelStyle={styles.addBtnLabel}>
           Añadir turno
         </Button>
 
@@ -276,6 +358,7 @@ export default function CalendarScreen() {
                   {jobs.map(job => (
                     <Chip
                       key={job.id}
+                      icon={({ size }) => <MaterialCommunityIcons name="circle" size={size - 6} color={jobColor(jobs, job.id)} />}
                       selected={form?.jobId === job.id}
                       showSelectedOverlay
                       onPress={() => setForm(f => ({ ...f, jobId: job.id }))}
@@ -332,21 +415,16 @@ export default function CalendarScreen() {
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setToDelete(null)}>Cancelar</Button>
-            <Button textColor="#DC2626" onPress={confirmDelete}>Eliminar</Button>
+            <Button textColor={theme.colors.error} onPress={confirmDelete}>Eliminar</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
-      <TimePickerModal
+      <TimePickerSheet
         visible={!!picker}
-        locale="es"
-        use24HourClock
-        defaultInputType="keyboard"
         label={picker === 'from' ? 'Hora de entrada' : 'Hora de salida'}
-        cancelLabel="Cancelar"
-        confirmLabel="Aceptar"
-        hours={form?.[picker]?.hours ?? new Date().getHours()}
-        minutes={form?.[picker]?.minutes ?? 0}
+        hours={form?.[picker]?.hours ?? (picker === 'to' && form?.from ? (form.from.hours + 8) % 24 : new Date().getHours())}
+        minutes={form?.[picker]?.minutes ?? (picker === 'to' && form?.from ? form.from.minutes : 0)}
         onDismiss={() => setPicker(null)}
         onConfirm={time => {
           setForm(f => ({ ...f, [picker]: time }))
@@ -362,20 +440,46 @@ export default function CalendarScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen:     { flex: 1, backgroundColor: '#F3F4F6' },
-  container:  { padding: 16, paddingBottom: 32 },
-  label:      { textAlign: 'center', marginBottom: 12, fontWeight: '600' },
-  empty:      { textAlign: 'center', color: '#6B7280', marginBottom: 12 },
-  holiday:    { textAlign: 'center', color: '#DC2626', marginBottom: 12 },
-  shift:      { backgroundColor: '#fff', borderRadius: 8, marginBottom: 8 },
-  actions:    { flexDirection: 'row', alignItems: 'center' },
-  addBtn:     { marginTop: 8 },
-  pasteRow:   { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  pasteBtn:   { flex: 1 },
-  fieldLabel: { marginBottom: 8, fontWeight: '500' },
-  chips:      { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
-  chip:       { marginRight: 8, marginBottom: 8 },
-  timeBtn:    { marginBottom: 8 },
-  note:       { marginTop: 4 }
-})
+const useStyles = makeStyles(t => ({
+  screen:       { flex: 1, backgroundColor: t.colors.background },
+  container:    { padding: 16, paddingBottom: 32 },
+
+  hero:         { backgroundColor: t.dark ? t.colors.primaryContainer : t.colors.primary, borderRadius: 20, padding: 18, marginBottom: 16 },
+  heroLabel:    { fontFamily: font.medium, fontSize: 13, color: t.dark ? t.colors.onPrimaryContainer : '#E0E7FF', marginBottom: 10 },
+  heroRow:      { flexDirection: 'row' },
+  heroStat:     { flex: 0.8 },
+  heroStatHours:{ flex: 1.3 },
+  heroStatWide: { flex: 1.5 },
+  heroValue:    { fontFamily: font.bold, fontSize: 24, color: t.dark ? t.colors.onPrimaryContainer : '#FFFFFF', fontVariant: ['tabular-nums'] },
+  heroUnit:     { fontFamily: font.medium, fontSize: 15, color: t.dark ? t.colors.onPrimaryContainer : '#FFFFFF' },
+  heroCaption:  { fontFamily: font.regular, fontSize: 12, color: t.dark ? t.colors.onPrimaryContainer : '#C7D2FE', marginTop: 2 },
+
+  calendarCard: { ...cardStyle(t), padding: 6, overflow: 'hidden', marginBottom: 20 },
+
+  dayHeader:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  dayTitle:     { fontFamily: font.semibold, fontSize: 17, color: t.colors.onSurface },
+  pill:         { backgroundColor: t.colors.primaryContainer, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  pillText:     { fontFamily: font.semibold, fontSize: 13, color: t.colors.onPrimaryContainer },
+  empty:        { fontFamily: font.regular, color: t.colors.muted, marginBottom: 12 },
+  holiday:      { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  holidayText:  { fontFamily: font.medium, color: t.colors.holiday, marginLeft: 6 },
+
+  shift:        { ...cardStyle(t), marginBottom: 10 },
+  shiftRow:     { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingLeft: 12, paddingRight: 4 },
+  shiftBar:     { width: 4, alignSelf: 'stretch', borderRadius: 2, marginRight: 12 },
+  shiftBody:    { flex: 1 },
+  shiftTime:    { fontFamily: font.semibold, fontSize: 16, color: t.colors.onSurface, fontVariant: ['tabular-nums'] },
+  shiftMeta:    { fontFamily: font.regular, fontSize: 13, color: t.colors.muted, marginTop: 2 },
+  shiftNote:    { fontFamily: font.regular, fontSize: 13, color: t.colors.onSurfaceVariant, marginTop: 4, fontStyle: 'italic' },
+
+  addBtn:       { marginTop: 6, borderRadius: 14 },
+  addBtnContent:{ height: 50 },
+  addBtnLabel:  { fontFamily: font.semibold, fontSize: 15 },
+  pasteRow:     { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  pasteBtn:     { flex: 1, borderRadius: 14 },
+  fieldLabel:   { marginBottom: 8, fontFamily: font.medium },
+  chips:        { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
+  chip:         { marginRight: 8, marginBottom: 8 },
+  timeBtn:      { marginBottom: 8 },
+  note:         { marginTop: 4 }
+}))

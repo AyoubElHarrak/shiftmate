@@ -4,16 +4,20 @@
 // e importar una copia, que sustituye los datos actuales tras confirmar.
 
 import React, { useContext, useState } from 'react'
-import { View, StyleSheet, Platform } from 'react-native'
-import { Text, Button, Dialog, Portal, Snackbar } from 'react-native-paper'
+import { View, Platform } from 'react-native'
+import { Text, Button, Dialog, Portal, Snackbar, useTheme } from 'react-native-paper'
+import { font, cardStyle, makeStyles } from '../theme'
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
+import { saveFileWeb } from '../utils/webFile'
 import * as DocumentPicker from 'expo-document-picker'
 import { format, parseISO } from 'date-fns'
 import { AppContext } from '../context/AppContext'
 import { buildBackup, parseBackup } from '../utils/backup'
 
 export default function BackupSettings() {
+  const styles = useStyles()
+  const theme  = useTheme()
   const { entries, jobs, settings, restoreBackup } = useContext(AppContext)
   const [pending, setPending] = useState(null) // copia leída, pendiente de confirmar
   const [snack, setSnack] = useState('')
@@ -23,9 +27,7 @@ export default function BackupSettings() {
     const name = `shiftmate-copia-${format(new Date(), 'yyyyMMdd-HHmm')}.json`
     try {
       if (Platform.OS === 'web') {
-        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-        Object.assign(document.createElement('a'), { href: url, download: name }).click()
-        URL.revokeObjectURL(url)
+        await saveFileWeb(json, name, 'application/json')
         return
       }
       const file = new File(Paths.cache, name)
@@ -77,7 +79,7 @@ export default function BackupSettings() {
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setPending(null)}>Cancelar</Button>
-            <Button textColor="#DC2626" onPress={() => {
+            <Button textColor={theme.colors.error} onPress={() => {
               restoreBackup(pending)
               setSnack(`Copia importada: ${pending.entries.length} turnos`)
               setPending(null)
@@ -90,10 +92,10 @@ export default function BackupSettings() {
   )
 }
 
-const styles = StyleSheet.create({
-  section: { marginTop: 16 },
-  title:   { fontSize: 18, fontWeight: '600', marginBottom: 4 },
-  hint:    { color: '#6B7280', fontSize: 13, marginBottom: 8 },
+const useStyles = makeStyles(t => ({
+  section: { ...cardStyle(t), padding: 16, marginTop: 16 },
+  title:   { fontFamily: font.semibold, fontSize: 17, color: t.colors.onSurface, marginBottom: 4 },
+  hint:    { fontFamily: font.regular, color: t.colors.muted, fontSize: 13, lineHeight: 18, marginBottom: 12 },
   row:     { flexDirection: 'row', flexWrap: 'wrap' },
-  btn:     { marginRight: 8, marginBottom: 8 }
-})
+  btn:     { marginRight: 8, marginBottom: 8, borderRadius: 12 }
+}))

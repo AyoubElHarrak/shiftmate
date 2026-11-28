@@ -29,6 +29,21 @@ Es una **estimación**: una nómina real puede tener prorratas, topes de cotizac
 
 Todo se guarda solo en el teléfono (AsyncStorage). La copia de seguridad es un archivo que eliges tú dónde guardar o compartir. La única conexión externa es a [date.nager.at](https://date.nager.at) para descargar los festivos de España por año; la comunidad autónoma elegida se aplica en el dispositivo y no se envía.
 
+## 📱 Usarla en el iPhone sin el ordenador (web app)
+
+La versión web se publica sola en **https://ayoubelharrak.github.io/shiftmate/** cada vez que se actualiza `main` (workflow `.github/workflows/pages.yml`).
+
+1. Abre ese enlace en **Safari** del iPhone.
+2. Toca **Compartir** (cuadrado con flecha) → **Añadir a pantalla de inicio** → **Añadir**.
+3. Ábrela desde el icono: se ve a pantalla completa, como una app, y funciona sin conexión.
+
+- Los datos se guardan **solo en el iPhone** (almacenamiento del navegador). La web es pública pero no contiene datos de nadie.
+- La app del icono tiene su propio almacenamiento, distinto del de la pestaña de Safari y del de Expo Go. Para pasar tus turnos: *Configurar → Copia de seguridad → Exportar copia* en la app antigua e *Importar copia* en la nueva.
+- Si borras la app del inicio o los datos de Safari, se borran los turnos: exporta una copia de vez en cuando.
+- Exportar CSV o copia abre la hoja de compartir del iPhone (Guardar en Archivos, correo, WhatsApp…).
+
+Para probar la web en local: `npx expo start --web`.
+
 ## 🚀 Tecnologías
 
 - **Expo SDK 58** / **React Native**

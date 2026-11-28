@@ -4,10 +4,11 @@
 // los festivos que se aplican este año.
 
 import React, { useContext, useMemo, useState } from 'react'
-import { View, StyleSheet, ScrollView } from 'react-native'
+import { View, ScrollView } from 'react-native'
 import {
-  Text, Button, List, IconButton, Dialog, Portal, RadioButton, TextInput, HelperText, Divider
+  Text, Button, List, IconButton, Dialog, Portal, RadioButton, TextInput, HelperText, useTheme
 } from 'react-native-paper'
+import { font, cardStyle, makeStyles } from '../theme'
 import { DatePickerModal } from 'react-native-paper-dates'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -17,6 +18,8 @@ import { REGIONS, regionName } from '../utils/holidays'
 const fmtDate = d => format(parseISO(d), "EEE d 'de' MMMM yyyy", { locale: es })
 
 export default function HolidaySettings() {
+  const styles = useStyles()
+  const theme  = useTheme()
   const { settings, setRegion, addCustomHoliday, removeCustomHoliday, holidayList } = useContext(AppContext)
   const [regionOpen, setRegionOpen] = useState(false)
   const [newHoliday, setNewHoliday] = useState(null) // { date, name } mientras se añade
@@ -45,7 +48,7 @@ export default function HolidaySettings() {
       <List.Item
         title="Comunidad autónoma"
         description={regionName(settings.region) || 'Ninguna (solo festivos nacionales)'}
-        left={p => <List.Icon {...p} icon="map-marker" />}
+        left={p => <List.Icon {...p} icon="map-marker-outline" color={theme.colors.primary} />}
         onPress={() => setRegionOpen(true)}
         style={styles.item}
       />
@@ -134,19 +137,17 @@ export default function HolidaySettings() {
         saveLabel="Aceptar"
         label="Fecha del festivo"
       />
-      <Divider style={styles.divider} />
     </View>
   )
 }
 
-const styles = StyleSheet.create({
-  section:  { marginTop: 24 },
-  title:    { fontSize: 18, fontWeight: '600', marginBottom: 4 },
-  subTitle: { fontSize: 14, fontWeight: '500', marginTop: 12, marginBottom: 4 },
-  hint:     { color: '#6B7280', fontSize: 13, marginBottom: 8 },
+const useStyles = makeStyles(t => ({
+  section:  { ...cardStyle(t), padding: 16, marginTop: 16 },
+  title:    { fontFamily: font.semibold, fontSize: 17, color: t.colors.onSurface, marginBottom: 4 },
+  subTitle: { fontFamily: font.semibold, fontSize: 14, color: t.colors.onSurface, marginTop: 12, marginBottom: 6 },
+  hint:     { fontFamily: font.regular, color: t.colors.muted, fontSize: 13, lineHeight: 18, marginBottom: 8 },
   pad:      { paddingHorizontal: 16 },
-  item:     { backgroundColor: '#F9FAFB', borderRadius: 8, marginBottom: 6 },
-  addBtn:   { alignSelf: 'flex-start', marginVertical: 8 },
-  dialog:   { maxHeight: '80%' },
-  divider:  { marginTop: 16 }
-})
+  item:     { backgroundColor: t.colors.surfaceVariant, borderRadius: 12, marginBottom: 6 },
+  addBtn:   { alignSelf: 'flex-start', marginVertical: 8, borderRadius: 12 },
+  dialog:   { maxHeight: '80%' }
+}))
