@@ -62,3 +62,37 @@ export function jobForShift(shift, jobs) {
   const list = Array.isArray(jobs) ? jobs : []
   return list.find(j => j.id === shift?.jobId) || list[0]
 }
+
+const floorToMinute = d => {
+  const x = new Date(d)
+  x.setSeconds(0, 0)
+  return x
+}
+
+/** Abre un fichaje en curso (se guarda hasta fichar la salida). */
+export function openShift(jobId, now = new Date()) {
+  return { start: floorToMinute(now).toISOString(), jobId: jobId ?? null }
+}
+
+/**
+ * Cierra el fichaje en curso y devuelve el turno resultante.
+ * @returns {{ shift?: object, error?: 'too-short' | 'overlap', clash?: object }}
+ */
+export function closeShift(active, entries = [], now = new Date()) {
+  const start = floorToMinute(parseISO(active.start))
+  const end   = floorToMinute(now)
+  if (end - start < 60000) return { error: 'too-short' }
+  const shift = { start: start.toISOString(), end: end.toISOString(), jobId: active.jobId ?? null }
+  const clash = findOverlap(shift, entries)
+  if (clash) return { error: 'overlap', clash }
+  return { shift }
+}
+
+/** Tiempo transcurrido 'H:MM:SS'. */
+export function elapsedLabel(startIso, now = new Date()) {
+  const secs = Math.max(0, Math.floor((now - parseISO(startIso)) / 1000))
+  const h = Math.floor(secs / 3600)
+  const m = Math.floor((secs % 3600) / 60)
+  const s = secs % 60
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}

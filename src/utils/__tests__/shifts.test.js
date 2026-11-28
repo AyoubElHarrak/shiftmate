@@ -61,3 +61,38 @@ test('jobForShift usa el perfil del turno o el primero', () => {
   expect(jobForShift({ jobId: 'borrado' }, jobs).id).toBe('1')
   expect(jobForShift({}, [])).toBeUndefined()
 })
+
+describe('fichaje en tiempo real', () => {
+  const { openShift, closeShift, elapsedLabel } = require('../shifts')
+
+  test('abre redondeando al minuto y cierra con el perfil', () => {
+    const active = openShift('h', new Date(2025, 2, 3, 7, 58, 41))
+    expect(new Date(active.start)).toEqual(new Date(2025, 2, 3, 7, 58))
+    const { shift } = closeShift(active, [], new Date(2025, 2, 3, 15, 2, 30))
+    expect(new Date(shift.end)).toEqual(new Date(2025, 2, 3, 15, 2))
+    expect(shift.jobId).toBe('h')
+  })
+
+  test('cruza medianoche', () => {
+    const active = openShift(null, new Date(2025, 2, 3, 22, 0))
+    const { shift } = closeShift(active, [], new Date(2025, 2, 4, 6, 0))
+    expect(shiftHours(shift)).toBe(8)
+  })
+
+  test('menos de un minuto no se guarda', () => {
+    const active = openShift('h', new Date(2025, 2, 3, 8, 0, 10))
+    expect(closeShift(active, [], new Date(2025, 2, 3, 8, 0, 50)).error).toBe('too-short')
+  })
+
+  test('si se solapa con un turno ya guardado, no se guarda', () => {
+    const existing = { id: 'x', ...buildShift('2025-03-03', hm(10), hm(12)) }
+    const active = openShift('h', new Date(2025, 2, 3, 9, 0))
+    const r = closeShift(active, [existing], new Date(2025, 2, 3, 11, 0))
+    expect(r.error).toBe('overlap')
+    expect(r.clash).toBe(existing)
+  })
+
+  test('elapsedLabel', () => {
+    expect(elapsedLabel(new Date(2025, 2, 3, 8, 0).toISOString(), new Date(2025, 2, 3, 9, 5, 7))).toBe('1:05:07')
+  })
+})

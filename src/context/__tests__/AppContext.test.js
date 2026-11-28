@@ -73,3 +73,23 @@ test('migrateEntries añade id a los fichajes antiguos y descarta incompletos', 
   expect(out[0].id).toEqual(expect.any(String))
   expect(out[1].id).toBe('abc')
 })
+
+test('fichaje en curso: se guarda, sobrevive a reiniciar y al cerrarlo crea el turno', async () => {
+  let ctx = await renderProvider()
+  await flush()
+  await act(async () => { ctx.clockIn('h') })
+  expect(ctx.activeShift).toEqual({ start: expect.any(String), jobId: 'h' })
+  expect(JSON.parse(await AsyncStorage.getItem('activeShift')).jobId).toBe('h')
+
+  // «Reiniciar la app»
+  ctx = await renderProvider()
+  await flush()
+  expect(ctx.activeShift?.jobId).toBe('h')
+
+  let result
+  await act(async () => { result = ctx.clockOut(new Date(Date.now() + 2 * 3600 * 1000)) })
+  expect(result.shift.jobId).toBe('h')
+  expect(ctx.activeShift).toBeNull()
+  expect(ctx.entries).toHaveLength(1)
+  expect(await AsyncStorage.getItem('activeShift')).toBeNull()
+})
