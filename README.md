@@ -4,6 +4,9 @@
 
 ## 📋 Qué hace
 
+- **Empezar en un minuto**: al abrirla por primera vez eliges dónde trabajas, la app crea el perfil con el sueldo y los pluses y te lleva a Fichar. Lo demás se ajusta después.
+- **Convenios precargados**: salario mínimo 2026 (oficial), seguridad privada (cifras aproximadas por revisar) y plantillas de hostelería, comercio, limpieza, sanidad privada, dependencia y contact center, donde el sueldo cambia por provincia. Cada uno dice su año, su fuente y si las cifras están comprobadas. También desde Perfil con «Rellenar con un convenio». Para añadir o actualizar uno, ver `src/data/convenios.js`.
+- **Compartir la semana**: en Calendario, el botón de compartir manda tus horarios de la semana (sin importes) por WhatsApp, correo… o los copia si el navegador no tiene menú de compartir.
 - **Fichar en tiempo real**: «Fichar entrada» y «Fichar salida», con contador en vivo. El fichaje en curso se conserva aunque cierres la app.
 - **Calendario de turnos**: varios turnos por día, cada uno con su perfil de trabajo, descanso no retribuido y nota. Añadir, editar y borrar, con aviso de solapes. Los turnos que más repites aparecen como atajos, y un turno se puede copiar y pegar en otros días.
 - **Turnos planificados**: apunta tu cuadrante antes de trabajarlo y la app te dice lo que vas a cobrar en el mes (previsión). No cuentan en la nómina hasta que los confirmas; si fichas a esa hora, el fichaje sustituye al planificado.
