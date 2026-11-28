@@ -118,6 +118,7 @@ export default function SummaryScreen() {
       />
       <View style={styles.card} testID="week-totals">
         <Row label="Horas" value={hrs(week.total.hours.total)} />
+        {week.total.hours.overtime > 0 && <Row label="Horas extra" value={hrs(week.total.hours.overtime)} muted />}
         <Row label="Bruto" value={eur(week.total.gross)} />
         <Row label="Neto estimado" value={eur(week.total.net)} strong />
       </View>
@@ -143,11 +144,13 @@ export default function SummaryScreen() {
         <Row label="Horas normales" value={hrs(m.hours.normal)} muted />
         <Row label="Horas nocturnas" value={hrs(m.hours.night)} muted />
         <Row label="Horas festivas" value={hrs(m.hours.holiday)} muted />
+        {m.hours.overtime > 0 && <Row label="Horas extra" value={hrs(m.hours.overtime)} muted />}
         <Row label="Horas totales" value={hrs(m.hours.total)} />
         <Divider style={styles.innerDivider} />
         <Row label="Salario base" value={eur(m.pay.base)} />
         <Row label="Plus nocturnidad" value={eur(m.pay.night)} />
         <Row label="Plus festivos" value={eur(m.pay.holiday)} />
+        {m.pay.overtime > 0 && <Row label="Plus horas extra" value={eur(m.pay.overtime)} />}
         {m.extras > 0 && <Row label="Conceptos extra" value={eur(m.extras)} />}
         <Row label="Bruto" value={eur(m.gross)} strong />
         <Divider style={styles.innerDivider} />

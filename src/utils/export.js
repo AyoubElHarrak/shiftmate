@@ -79,7 +79,7 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
   lines.push(line([
     'Resumen', 'Horas', 'Bruto por horas (€)', 'Conceptos extra (€)', 'Bruto (€)',
     'IRPF (€)', 'Seguridad Social (€)', 'Otras deducciones (€)',
-    'Otros conceptos (€)', 'Neto (€)'
+    'Otros conceptos (€)', 'Neto (€)', 'Horas extra', 'Plus horas extra (€)'
   ]))
   for (const r of rows) {
     lines.push(line([
@@ -92,7 +92,9 @@ export function generateCsv(entries = [], jobs = [], holidays = [], options = {}
       dec(r.deductions.ss),
       dec(r.deductions.other),
       dec(r.nonTaxable),
-      dec(r.net)
+      dec(r.net),
+      dec(r.hours.overtime),
+      dec(r.pay.overtime)
     ]))
   }
 
