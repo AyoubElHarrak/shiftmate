@@ -66,6 +66,7 @@ export default function CalendarScreen() {
   const [picker, setPicker]     = useState(null) // 'from' | 'to' | null
   const [formError, setFormError] = useState('')
   const [toDelete, setToDelete] = useState(null)
+  const [copied, setCopied]     = useState(null) // turno copiado para pegar en otro día
 
   // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
@@ -149,6 +150,23 @@ export default function CalendarScreen() {
     setSnack(form.id ? 'Turno actualizado' : 'Turno guardado')
   }
 
+  const copyShift = shift => {
+    setCopied(shift)
+    setSnack('Turno copiado: elige otro día y pulsa «Pegar»')
+  }
+
+  const pasteShift = () => {
+    const { id, start, end, ...rest } = copied
+    const shift = { ...rest, ...buildShift(selectedDay, hmFromIso(start), hmFromIso(end)) }
+    const clash = findOverlap(shift, entries)
+    if (clash) {
+      setSnack(`No se puede pegar: se solapa con ${shiftLabel(clash)}`)
+      return
+    }
+    addEntry(shift)
+    setSnack('Turno pegado')
+  }
+
   const confirmDelete = () => {
     deleteEntry(toDelete.id)
     setToDelete(null)
@@ -189,11 +207,13 @@ export default function CalendarScreen() {
             testID="shift-item"
             style={styles.shift}
             title={shiftLabel(shift)}
+            titleNumberOfLines={2}
             description={`${jobForShift(shift, jobs)?.name || 'Sin perfil'} · ${shiftHours(shift).toFixed(2).replace(".", ",")} h${shift.breakMinutes ? ` (descanso ${shift.breakMinutes} min)` : ''}${shift.note ? `\n${shift.note}` : ''}`}
             descriptionNumberOfLines={3}
             left={props => <List.Icon {...props} icon="clock-outline" />}
             right={() => (
               <View style={styles.actions}>
+                <IconButton icon="content-copy" accessibilityLabel="Copiar turno" onPress={() => copyShift(shift)} />
                 <IconButton icon="pencil" accessibilityLabel="Editar turno" onPress={() => openEdit(shift)} />
                 <IconButton icon="delete" accessibilityLabel="Eliminar turno" onPress={() => setToDelete(shift)} />
               </View>
@@ -205,6 +225,15 @@ export default function CalendarScreen() {
         <Button mode="contained" icon="plus" onPress={openNew} style={styles.addBtn}>
           Añadir turno
         </Button>
+
+        {copied && (
+          <View style={styles.pasteRow}>
+            <Button mode="outlined" icon="content-paste" onPress={pasteShift} style={styles.pasteBtn}>
+              Pegar {shiftLabel(copied)}
+            </Button>
+            <IconButton icon="close" accessibilityLabel="Olvidar turno copiado" onPress={() => setCopied(null)} />
+          </View>
+        )}
 
         {jobs.length === 0 && (
           <Button mode="text" onPress={() => navigation.navigate('Configurar')}>
@@ -342,6 +371,8 @@ const styles = StyleSheet.create({
   shift:      { backgroundColor: '#fff', borderRadius: 8, marginBottom: 8 },
   actions:    { flexDirection: 'row', alignItems: 'center' },
   addBtn:     { marginTop: 8 },
+  pasteRow:   { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  pasteBtn:   { flex: 1 },
   fieldLabel: { marginBottom: 8, fontWeight: '500' },
   chips:      { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
   chip:       { marginRight: 8, marginBottom: 8 },
