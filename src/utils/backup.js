@@ -60,7 +60,8 @@ export function parseBackup(text) {
       ? s.customHolidays.filter(h => isObj(h) && /^\d{4}-\d{2}-\d{2}$/.test(h.date))
       : [],
     ...(isObj(s.monthlyGoal) ? { monthlyGoal: s.monthlyGoal } : {}),
-    ...(isObj(s.vacation) ? { vacation: s.vacation } : {})
+    ...(isObj(s.vacation) ? { vacation: s.vacation } : {}),
+    ...(isObj(s.roster) ? { roster: s.roster } : {})
   }
   const absences = sanitizeAbsences(raw.absences)
   const payslips = sanitizePayslips(raw.payslips)

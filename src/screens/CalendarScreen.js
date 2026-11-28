@@ -50,6 +50,7 @@ import {
   vacationBalance,
   vacationConfig
 } from '../utils/absences'
+import { rosterConfig, generateRoster, addToPattern, clampWeeks, TYPE_KEYS, TYPE_COLORS, PRESETS, FREE } from '../utils/rosters'
 import ScreenHeader from '../components/ScreenHeader'
 import TimePickerSheet from '../components/TimePickerSheet'
 import { font, cardStyle, jobColor, makeStyles } from '../theme'
@@ -81,7 +82,7 @@ export default function CalendarScreen() {
   const {
     entries, jobs, holidays = [], holidayList, addEntry, updateEntry, deleteEntry,
     absences = {}, markAbsence, clearAbsence, settings = {}, setVacationConfig,
-    planned = [], addPlanned, updatePlanned, deletePlanned, confirmPlanned
+    planned = [], addPlanned, updatePlanned, deletePlanned, confirmPlanned, setRosterConfig
   } = useContext(AppContext)
   const route      = useRoute()
   const navigation = useNavigation()
@@ -98,6 +99,8 @@ export default function CalendarScreen() {
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()))
   const [absenceForm, setAbsenceForm] = useState(null) // { type, to }
   const [vacationForm, setVacationForm] = useState(null) // { allowance, mode }
+  const [roster, setRoster] = useState(null)             // cuadrante rotativo en edición
+  const [rosterPicker, setRosterPicker] = useState(null) // { key: 'M'|'T'|'N', field: 'from'|'to' }
 
   // Si se llega desde «Fichar» con un día concreto, lo seleccionamos.
   useEffect(() => {
@@ -298,6 +301,33 @@ export default function CalendarScreen() {
     setSnack(asPlan ? 'Turno pegado como planificado' : 'Turno pegado')
   }
 
+  // Cuadrante rotativo: se empieza en el día seleccionado
+  const ROSTER_NAMES = { M: 'Mañana', T: 'Tarde', N: 'Noche', L: 'Libre' }
+  const openRoster = () => {
+    const c = rosterConfig(settings)
+    setRoster({ ...c, jobId: jobs.some(j => j.id === c.jobId) ? c.jobId : lastJobId })
+  }
+  const rosterShifts = useMemo(
+    () => (roster ? generateRoster({ ...roster, startDay: selectedDay, absences }) : []),
+    [roster, selectedDay, absences]
+  )
+  const applyRoster = () => {
+    const { pattern, types, weeks, jobId } = roster
+    setRosterConfig({ pattern, types, weeks, jobId })
+    const r = addPlanned(rosterShifts)
+    setRoster(null)
+    setSnack(r.skipped
+      ? `${r.added} turnos planificados (${r.skipped} no, porque chocaban con otros)`
+      : `${r.added} turnos planificados`)
+  }
+  const clearPlannedFrom = () => {
+    const ids = planned.filter(p => format(parseISO(p.start), 'yyyy-MM-dd') >= selectedDay).map(p => p.id)
+    deletePlanned(ids)
+    setRoster(null)
+    setSnack(ids.length === 1 ? '1 turno planificado borrado' : `${ids.length} turnos planificados borrados`)
+  }
+  const plannedFromHere = planned.filter(p => format(parseISO(p.start), 'yyyy-MM-dd') >= selectedDay).length
+
   const confirmDelete = () => {
     if (toDelete.planned) deletePlanned(toDelete.shift.id)
     else deleteEntry(toDelete.shift.id)
@@ -483,6 +513,10 @@ export default function CalendarScreen() {
           {absence ? 'Cambiar o quitar ausencia' : 'Marcar vacaciones, baja o día libre'}
         </Button>
 
+        <Button mode="outlined" icon="calendar-sync" onPress={openRoster} style={styles.absenceBtn}>
+          Cuadrante rotativo desde este día
+        </Button>
+
         {copied && (
           <View style={styles.pasteRow}>
             <Button mode="outlined" icon="content-paste" onPress={pasteShift} style={styles.pasteBtn}>
@@ -633,6 +667,102 @@ export default function CalendarScreen() {
           </Dialog.Actions>
         </Dialog>
 
+        {/* Cuadrante rotativo */}
+        <Dialog visible={!!roster && !rosterPicker} onDismiss={() => setRoster(null)} style={styles.rosterDialog}>
+          <Dialog.Title>Cuadrante rotativo</Dialog.Title>
+          <Dialog.ScrollArea style={styles.rosterScroll}>
+            <ScrollView contentContainerStyle={styles.rosterContent}>
+              <Text style={styles.fieldLabel}>Rotaciones habituales</Text>
+              <View style={styles.chips}>
+                {PRESETS.map(p => (
+                  <Chip key={p.id} compact style={styles.chip} accessibilityLabel={`Rotación ${p.pattern}`}
+                    selected={roster?.pattern.join('') === p.pattern} showSelectedOverlay
+                    onPress={() => setRoster(r => ({ ...r, pattern: p.pattern.split('') }))}>
+                    {p.pattern}
+                  </Chip>
+                ))}
+              </View>
+
+              <Text style={styles.fieldLabel}>Tu rotación (toca los turnos en orden)</Text>
+              <View style={styles.sequence} testID="roster-sequence">
+                {(roster?.pattern || []).map((k, i) => (
+                  <View key={i} style={[styles.seqCell, { backgroundColor: TYPE_COLORS[k] }]}>
+                    <Text style={styles.seqText}>{k}</Text>
+                  </View>
+                ))}
+                {!roster?.pattern.length && <Text style={styles.empty}>Vacía</Text>}
+              </View>
+              <View style={styles.seqActions}>
+                <Button compact icon="backspace-outline" disabled={!roster?.pattern.length}
+                  onPress={() => setRoster(r => ({ ...r, pattern: r.pattern.slice(0, -1) }))}>Borrar último</Button>
+                <Button compact icon="close" disabled={!roster?.pattern.length}
+                  onPress={() => setRoster(r => ({ ...r, pattern: [] }))}>Vaciar</Button>
+              </View>
+
+              {[...TYPE_KEYS, FREE].map(k => (
+                <View key={k} style={styles.typeRow}>
+                  <View style={[styles.seqCell, { backgroundColor: TYPE_COLORS[k] }]}><Text style={styles.seqText}>{k}</Text></View>
+                  <Text style={styles.typeName}>{ROSTER_NAMES[k]}</Text>
+                  {k !== FREE ? (
+                    <>
+                      <Button compact mode="text" accessibilityLabel={`Entrada de ${ROSTER_NAMES[k]}`}
+                        onPress={() => setRosterPicker({ key: k, field: 'from' })}>{hmLabel(roster?.types[k].from)}</Button>
+                      <Text style={styles.typeDash}>–</Text>
+                      <Button compact mode="text" accessibilityLabel={`Salida de ${ROSTER_NAMES[k]}`}
+                        onPress={() => setRosterPicker({ key: k, field: 'to' })}>{hmLabel(roster?.types[k].to)}</Button>
+                    </>
+                  ) : null}
+                  <View style={styles.flex1} />
+                  <IconButton icon="plus-circle" size={22} iconColor={theme.colors.primary}
+                    accessibilityLabel={`Añadir ${ROSTER_NAMES[k]}`}
+                    onPress={() => setRoster(r => ({ ...r, pattern: addToPattern(r.pattern, k) }))} />
+                </View>
+              ))}
+
+              {jobs.length > 1 && (
+                <>
+                  <Text style={[styles.fieldLabel, styles.mt]}>Perfil de trabajo</Text>
+                  <View style={styles.chips}>
+                    {jobs.map(job => (
+                      <Chip key={job.id} compact style={styles.chip} showSelectedOverlay selected={roster?.jobId === job.id}
+                        icon={({ size }) => <MaterialCommunityIcons name="circle" size={size - 6} color={jobColor(jobs, job.id)} />}
+                        onPress={() => setRoster(r => ({ ...r, jobId: job.id }))}>
+                        {job.name || `Perfil ${job.id}`}
+                      </Chip>
+                    ))}
+                  </View>
+                </>
+              )}
+
+              <Text style={[styles.fieldLabel, styles.mt]}>
+                Desde el {format(parseISO(selectedDay), "EEEE d 'de' MMMM", { locale: es })}
+              </Text>
+              <View style={styles.stepper}>
+                <IconButton icon="minus" mode="outlined" accessibilityLabel="Una semana menos"
+                  onPress={() => setRoster(r => ({ ...r, weeks: clampWeeks(r.weeks - 1) }))} />
+                <Text style={styles.stepperText} testID="roster-weeks">
+                  durante {roster?.weeks} {roster?.weeks === 1 ? 'semana' : 'semanas'}
+                </Text>
+                <IconButton icon="plus" mode="outlined" accessibilityLabel="Una semana más"
+                  onPress={() => setRoster(r => ({ ...r, weeks: clampWeeks(r.weeks + 1) }))} />
+              </View>
+              <HelperText type="info" visible>
+                Se crearán {rosterShifts.length} turnos planificados. Los días de vacaciones o baja y los que ya
+                tienen turno se respetan.
+              </HelperText>
+              {plannedFromHere > 0 && (
+                <Button compact mode="text" textColor={theme.colors.error} icon="calendar-remove" onPress={clearPlannedFrom}>
+                  Borrar {plannedFromHere} planificados desde este día
+                </Button>
+              )}
+            </ScrollView>
+          </Dialog.ScrollArea>
+          <Dialog.Actions>
+            <Button onPress={() => setRoster(null)}>Cancelar</Button>
+            <Button disabled={!rosterShifts.length} onPress={applyRoster}>Aplicar</Button>
+          </Dialog.Actions>
+        </Dialog>
+
         {/* Días de vacaciones al año */}
         <Dialog visible={!!vacationForm} onDismiss={() => setVacationForm(null)}>
           <Dialog.Title>Vacaciones al año</Dialog.Title>
@@ -692,6 +822,19 @@ export default function CalendarScreen() {
           setForm(f => ({ ...f, [picker]: time }))
           setFormError('')
           setPicker(null)
+        }}
+      />
+
+      <TimePickerSheet
+        visible={!!rosterPicker}
+        label={rosterPicker ? `${ROSTER_NAMES[rosterPicker.key]}: ${rosterPicker.field === 'from' ? 'entrada' : 'salida'}` : ''}
+        hours={roster && rosterPicker ? roster.types[rosterPicker.key][rosterPicker.field].hours : 0}
+        minutes={roster && rosterPicker ? roster.types[rosterPicker.key][rosterPicker.field].minutes : 0}
+        onDismiss={() => setRosterPicker(null)}
+        onConfirm={time => {
+          const { key, field } = rosterPicker
+          setRoster(r => ({ ...r, types: { ...r.types, [key]: { ...r.types[key], [field]: time } } }))
+          setRosterPicker(null)
         }}
       />
 
@@ -755,6 +898,18 @@ const useStyles = makeStyles(t => ({
   addBtnLabel:  { fontFamily: font.semibold, fontSize: 15 },
   absenceBtn:   { marginTop: 8, borderRadius: 14 },
   segmented:    { marginBottom: 14 },
+  rosterDialog: { maxHeight: '88%' },
+  rosterScroll: { paddingHorizontal: 0 },
+  rosterContent:{ paddingHorizontal: 24, paddingTop: 8 },
+  sequence:     { flexDirection: 'row', flexWrap: 'wrap', minHeight: 30 },
+  seqCell:      { width: 26, height: 26, borderRadius: 7, alignItems: 'center', justifyContent: 'center', marginRight: 4, marginBottom: 4 },
+  seqText:      { fontFamily: font.bold, fontSize: 12, color: '#FFFFFF' },
+  seqActions:   { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 },
+  typeRow:      { flexDirection: 'row', alignItems: 'center' },
+  typeName:     { fontFamily: font.medium, color: t.colors.onSurface, width: 64, marginLeft: 6 },
+  typeDash:     { color: t.colors.muted },
+  flex1:        { flex: 1 },
+  mt:           { marginTop: 8 },
   stepper:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepperText:  { fontFamily: font.semibold, fontSize: 15, color: t.colors.onSurface, flex: 1, textAlign: 'center' },
   pasteRow:     { flexDirection: 'row', alignItems: 'center', marginTop: 8 },

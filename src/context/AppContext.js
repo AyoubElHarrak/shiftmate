@@ -145,6 +145,7 @@ export function AppProvider({ children }) {
       .sort((a, b) => a.date.localeCompare(b.date))
   }))
   const setVacationConfig = vacation => setSettings(s => ({ ...s, vacation }))
+  const setRosterConfig = roster => setSettings(s => ({ ...s, roster }))
   const markAbsence  = (days, type) => setAbsences(prev => markDays(prev, days, type))
   const clearAbsence = days => setAbsences(prev => clearDays(prev, days))
   // Nómina real de un mes ('yyyy-MM') y perfil; null la borra
@@ -227,6 +228,7 @@ export function AppProvider({ children }) {
       markAbsence,
       clearAbsence,
       setVacationConfig,
+      setRosterConfig,
       payslips,
       savePayslip,
       planned,
